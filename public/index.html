@@ -15,6 +15,34 @@
         <div class="brand-sub">pour agents IA</div>
       </div>
     </div>
+    <div class="credits-box" id="creditsBox">
+      <div class="credits-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <span class="muted small" style="text-transform:uppercase;letter-spacing:0.6px;font-weight:700">💎 Crédits</span>
+        <button id="creditsResetBtn" class="muted small" style="background:none;border:none;cursor:pointer;font-size:11px;color:var(--muted);text-decoration:underline" title="Reset run counter to 0">reset</button>
+      </div>
+      <input id="creditsBalance" type="number" min="0" step="1" value="100000" style="width:100%;padding:8px 10px;font-size:18px;font-weight:700;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;color:var(--text);text-align:center" />
+      <p class="muted small" style="margin-top:6px;text-align:center;line-height:1.4">
+        <span id="creditsRunSpent" style="color:var(--accent);font-weight:600">0</span> dépensés ce run<br>
+        <span class="muted small">1 crédit = $0.001 réel</span>
+      </p>
+    </div>
+
+    <div class="credits-box" style="background: rgba(255,255,255,0.02)">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span class="muted small" style="text-transform:uppercase;letter-spacing:0.6px;font-weight:700">🔗 Business</span>
+      </div>
+      <input id="businessUrl" type="text" placeholder="https://my-product.com" style="width:100%;padding:8px 10px;font-size:13px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;color:var(--text)" />
+      <p class="muted small" style="margin-top:6px;line-height:1.4">URL/landing intégrée dans tes DMs X.</p>
+    </div>
+
+    <div class="credits-box" style="background: rgba(255,255,255,0.02)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <span class="muted small" style="text-transform:uppercase;letter-spacing:0.6px;font-weight:700">𝕏 DM / jour</span>
+        <span id="xDmQuotaUsed" class="muted small" style="font-weight:600">0</span>
+      </div>
+      <input id="xDmDailyLimit" type="number" min="1" max="500" step="1" value="50" style="width:100%;padding:8px 10px;font-size:16px;font-weight:600;background:var(--panel-2);border:1px solid var(--border);border-radius:8px;color:var(--text);text-align:center" />
+      <p class="muted small" style="margin-top:6px;line-height:1.4">Cap journalier (UTC). Compte UNIQUEMENT les ✓ confirmés 200 OK par X (pas les "likely_sent" vérifiés post-403). Auto stop-loss après 5 échecs ✗ consécutifs.</p>
+    </div>
     <nav class="skill-list" id="sectionsNav"></nav>
   </aside>
 
@@ -469,7 +497,7 @@
       <div id="xSendCard" class="card hidden">
         <div class="card-section">
           <div class="kicker">Envoi DM</div>
-          <p class="muted small">💰 X pay-as-you-go : ~$0.025 / DM (lookup $0.010 + send $0.015) — crédits prépayés sur developer.x.com. Cap à 10 handles / run · délai randomisé <strong>5-12s</strong> entre envois pour paraître humain.</p>
+          <p class="muted small">💰 X pay-as-you-go : ~$0.025 / DM (lookup $0.010 + send $0.015) — crédits prépayés sur developer.x.com. Cap à 10 handles / run · délai randomisé <strong>3-6 min</strong> entre envois pour paraître humain.</p>
           <label class="field">
             <span>@handles à contacter (un par ligne, max 10)</span>
             <textarea id="xHandles" placeholder="@elonmusk&#10;@sama&#10;@levelsio" rows="6"></textarea>

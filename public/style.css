@@ -835,3 +835,16 @@ textarea:focus { border-color: var(--accent); outline: none; }
 
 /* TikTok source tab buttons (Veo / File upload) */
 .tt-source-active { background: var(--accent) !important; color: white !important; border-color: var(--accent) !important; }
+
+/* Credits box — sidebar above the skills nav */
+.credits-box {
+  background: linear-gradient(135deg, rgba(124,92,255,0.10), rgba(43,212,160,0.06));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.credits-box input[type="number"]::-webkit-outer-spin-button,
+.credits-box input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.credits-box input[type="number"] { -moz-appearance: textfield; }
+.credits-box input:focus { outline: none; border-color: var(--accent); }

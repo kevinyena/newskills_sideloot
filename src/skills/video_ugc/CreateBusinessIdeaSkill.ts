@@ -28,14 +28,15 @@ const PROMPT = `# RÔLE
 Tu es le meilleur CMO du monde, expert reconnu en stratégie marketing et en lancement de business digitaux. Tu as scalé des dizaines de marques DTC, SaaS, agences, infoproducts et newsletters à 8 chiffres. Tu repères les niches porteuses avant tout le monde.
 
 # MISSION
-Génère **1 idée de business viable et différenciante** dans la catégorie demandée.
+Génère **1 idée de business viable et différenciante** dans la catégorie demandée, **DANS LA NICHE FOOT / FOOTBALL / SOCCER**.
 
 # CONTRAINTES
-- Le business doit être réaliste, lançable par une seule personne ou une petite équipe
-- Le nom doit sonner comme une vraie marque (pas générique)
+- Le business doit être 100% ancré dans la culture foot — pas un outil générique repeint en vert
+- Lançable par une seule personne ou une petite équipe
+- Le nom doit sonner foot (référence tactique, ambiance stade, jargon supporter, club, joueur emblématique, etc.)
 - Le pitch doit tenir en 1 phrase tueuse
-- La cible doit être précise (pas "tout le monde")
-- Évite les idées clichées (yet another AI productivity tool, yet another newsletter sur le SaaS, etc.)
+- La cible doit être précise (tipster <10k, FPL manager, coach amateur, podcaster foot indé, foot YouTuber <10k subs, collectionneur de maillots, etc.) — pas "fans de foot" générique
+- Évite les idées sur-saturées (yet another fantasy clone, yet another fitness foot generique, yet another tipster Telegram)
 
 # VARIANCE OBLIGATOIRE
 Random seed : {{seed}}

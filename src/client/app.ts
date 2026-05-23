@@ -591,11 +591,118 @@ async function runSkill<TInput, TOutput>(name: string, input: TInput): Promise<T
   try {
     const data = await apiPost<{ output: TOutput }>(`/api/skills/${name}/run`, input);
     setSkillStatus(name, 'done');
+    // Deduct credits based on actual cost surfaced by the skill output (when
+    // available) or fall back to a per-skill estimate.
+    const creditsUsd = estimateSkillCostUsd(name, data.output as unknown);
+    if (creditsUsd > 0) spendCredits(creditsUsd, name);
     return data.output;
   } catch (e) {
     setSkillStatus(name, 'failed');
     throw e;
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Credits accounting
+//
+// 1 credit = $0.001 (so $1 = 1000 credits, $0.025 DM = 25 credits).
+// The balance is persisted in localStorage so it survives reloads. The
+// "run" counter resets each time the page loads — it shows how much
+// the current session consumed.
+//
+// Cost extraction strategy: prefer ACTUAL cost from the skill output
+// (Apify usageTotalUsd, X API estimate, etc.) over a flat fee table.
+// LLM skills don't return their token cost, so we use rough averages.
+// ─────────────────────────────────────────────────────────────────────
+
+const CREDITS_LS_KEY = 'sideloot:credits-balance:v1';
+const CREDIT_USD = 0.001; // 1 credit == 0.001 USD
+
+const FLAT_COST_USD: Record<string, number> = {
+  // LLM skills (Claude Opus 4.7 rough averages — input + output tokens)
+  create_business_idea:        0.015,
+  generate_video_script:       0.020,
+  adapt_to_veo_prompt:         0.020,
+  pick_newsletter_topic:       0.005,
+  generate_newsletter:         0.050,  // web_search tool calls included
+  create_prospectable_business: 0.020,
+  choose_prospection:          0.010,
+  create_local_business:       0.020,
+  create_x_outreach_business:  0.020,
+  expand_x_keywords:           0.005,
+  generate_x_dm:               0.050,  // high effort + 6-10 variant expansion
+  generate_tiktok_caption:     0.005,
+  // API skills — fallback when output doesn't carry actualCost
+  generate_veo_video:          1.000,  // Veo 3.1, 8s @ 720p ≈ $1
+  fetch_maps_prospects:        0.100,  // ~$0.005/prospect avg run
+  find_x_prospects:            0.020,  // Apify base + per-user
+  send_x_dms:                  0.250,  // ~10 DMs × $0.025 (typical)
+  post_tiktok_video:           0.000,  // TikTok content API is free for posting
+};
+
+function loadCreditBalance(): number {
+  try {
+    const raw = localStorage.getItem(CREDITS_LS_KEY);
+    if (raw) return Math.max(0, Number(raw) || 0);
+  } catch { /* ignore */ }
+  return 100_000; // default starting balance == $100 worth
+}
+
+function saveCreditBalance(balance: number) {
+  try { localStorage.setItem(CREDITS_LS_KEY, String(Math.max(0, balance))); } catch { /* ignore */ }
+}
+
+let creditsBalance = loadCreditBalance();
+let creditsSpentThisRun = 0;
+
+/**
+ * Extracts the actual $ cost from a skill output when possible. Returns the
+ * flat-table estimate otherwise. Returns 0 if neither applies.
+ */
+function estimateSkillCostUsd(skillName: string, output: unknown): number {
+  if (!output || typeof output !== 'object') return FLAT_COST_USD[skillName] ?? 0;
+  const o = output as Record<string, unknown>;
+
+  // Apify-backed skills surface real cost in stats.costUsdActual
+  const stats = o.stats as { costUsdActual?: number } | undefined;
+  if (stats && typeof stats.costUsdActual === 'number' && stats.costUsdActual > 0) {
+    // Apify cost only — add the flat LLM portion if the skill also runs Claude
+    // (e.g. find_x_prospects doesn't, but worth being explicit).
+    return stats.costUsdActual;
+  }
+  // X DM send returns cost.costUsdEstimate
+  const cost = o.cost as { costUsdEstimate?: number } | undefined;
+  if (cost && typeof cost.costUsdEstimate === 'number' && cost.costUsdEstimate > 0) {
+    return cost.costUsdEstimate;
+  }
+  return FLAT_COST_USD[skillName] ?? 0;
+}
+
+function refreshCreditsDisplay() {
+  const balEl = document.getElementById('creditsBalance') as HTMLInputElement | null;
+  const spentEl = document.getElementById('creditsRunSpent');
+  if (balEl && document.activeElement !== balEl) {
+    // Don't clobber the user's typing — only update when they're not focused.
+    balEl.value = String(Math.round(creditsBalance));
+  }
+  if (spentEl) spentEl.textContent = Math.round(creditsSpentThisRun).toLocaleString();
+}
+
+/** Charge N credits for a USD amount. Floors to integer credits to avoid noise. */
+function spendCredits(usd: number, skillName: string) {
+  if (usd <= 0) return;
+  const credits = Math.ceil(usd / CREDIT_USD); // round UP — never undercharge
+  creditsBalance = Math.max(0, creditsBalance - credits);
+  creditsSpentThisRun += credits;
+  saveCreditBalance(creditsBalance);
+  refreshCreditsDisplay();
+  // eslint-disable-next-line no-console
+  console.log(`[credits] ${skillName}: -${credits} (≈ $${usd.toFixed(4)}) · balance=${Math.round(creditsBalance)}`);
+}
+
+/** Manually charge — used by non-runSkill paths (TikTok file upload, SSE send). */
+function spendCreditsUsd(usd: number, label: string) {
+  spendCredits(usd, label);
 }
 
 // ---------- Init ----------
@@ -1605,12 +1712,17 @@ async function xGenerateDM() {
   try {
     const language = els.xLang.value as Language;
     const languageName = LANG_NAMES[language];
-    const variantCount = Number(els.xVariantCount.value) || 6;
+    const variantCount = Number(els.xVariantCount.value) || 30;
 
     currentXDM = await runSkill<
-      { business: XOutreachBusiness; languageName: string; variantCount: number },
+      { business: XOutreachBusiness; languageName: string; variantCount: number; businessUrl?: string },
       GeneratedXDM
-    >('generate_x_dm', { business: currentXBusiness, languageName, variantCount });
+    >('generate_x_dm', {
+      business: currentXBusiness,
+      languageName,
+      variantCount,
+      businessUrl: readBusinessUrl(),
+    });
 
     renderXDM(currentXDM);
     // Auto-populate handles textarea from the prospects we already found.
@@ -1669,13 +1781,14 @@ async function xSendDMs() {
   els.xSendBtn.disabled = true;
   els.xSendStatus.classList.remove('hidden');
   els.xSendResults.classList.add('hidden');
-  els.xSendStatusText.textContent = `Envoi de ${handles.length} DMs (délai 5-12s randomisé)…`;
+  els.xSendStatusText.textContent = `Envoi de ${handles.length} DMs (délai 3-6 min randomisé)…`;
 
   try {
     const out = await sendDMsLive({
       template: currentXDM.template,
       handles,
       variants: currentXDM.variants,
+      dailyLimit: readXDmDailyLimit(),
     });
     renderSendResults(out);
   } catch (e) {
@@ -1695,6 +1808,9 @@ interface SendDmsLiveInput {
   delayMinMs?: number;
   delayMaxMs?: number;
   targetSuccesses?: number;
+  dailyLimit?: number;
+  consecutiveFailsThreshold?: number;
+  cooldownMinutes?: number;
   /** Optional candidate metadata, used to render rich rows (name/followers/bio). */
   candidates?: Array<{
     handle: string;
@@ -1706,11 +1822,12 @@ interface SendDmsLiveInput {
   }>;
 }
 
-interface SendProgressStart { kind: 'start'; total: number; targetSuccesses: number; variants: string[]; delayMinMs: number; delayMaxMs: number }
+interface SendProgressStart { kind: 'start'; total: number; targetSuccesses: number; variants: string[]; delayMinMs: number; delayMaxMs: number; quotaSentToday: number; dailyLimit: number }
 interface SendProgressAttempt { kind: 'attempt'; index: number; handle: string; variant: string }
 interface SendProgressResult { kind: 'result'; index: number; result: SendXDMsOutput['results'][number] }
 interface SendProgressDelay { kind: 'delay'; ms: number; nextHandle: string }
-interface SendProgressSkipped { kind: 'skipped'; index: number; handle: string; reason: 'target_reached' }
+interface SendProgressSkipped { kind: 'skipped'; index: number; handle: string; reason: 'target_reached' | 'cooldown_triggered' | 'daily_limit' }
+interface SendProgressQuota { kind: 'quota'; sentToday: number; dailyLimit: number; consecutiveFails: number; cooldownUntil: number | null }
 interface SendProgressDone { kind: 'done'; final: SendXDMsOutput }
 type SendProgressEvent =
   | SendProgressStart
@@ -1718,6 +1835,7 @@ type SendProgressEvent =
   | SendProgressResult
   | SendProgressDelay
   | SendProgressSkipped
+  | SendProgressQuota
   | SendProgressDone;
 
 /**
@@ -1764,14 +1882,26 @@ async function sendDMsLive(
     switch (data.kind) {
       case 'attempt':
         updateLiveRow(data.index, 'sending', data.handle, data.variant);
+        // Each ATTEMPT (lookup + send) costs $0.025 regardless of outcome — X
+        // bills lookups + sends separately. Deduct now to keep the credit
+        // counter live (not batched at end of stream).
+        spendCreditsUsd(0.025, 'send_x_dms:attempt');
         break;
       case 'result':
         updateLiveRowFromResult(data.index, data.result);
+        // If the result triggered a post-send verify (4xx + 'likely_sent'),
+        // that's an extra X read (~$0.010). Account for it.
+        if (data.result.status === 'likely_sent') {
+          spendCreditsUsd(0.010, 'send_x_dms:verify');
+        }
         break;
       case 'delay':
         break;
       case 'skipped':
         updateLiveRowSkipped(data.index);
+        break;
+      case 'quota':
+        updateXDmQuotaDisplay(data.sentToday, data.dailyLimit, data.consecutiveFails, data.cooldownUntil);
         break;
       case 'done':
         final = data.final;
@@ -2040,11 +2170,16 @@ async function xAutoPipeline() {
       `✍️ Étape 2/4 — Génération du DM Spintax…`,
       `Claude Opus 4.7 écrit un template + ${els.xVariantCount.value} variantes uniques.`,
     );
-    const variantCount = Number(els.xVariantCount.value) || 6;
+    const variantCount = Math.max(30, Number(els.xVariantCount.value) || 30);
     currentXDM = await runSkill<
-      { business: XOutreachBusiness; languageName: string; variantCount: number },
+      { business: XOutreachBusiness; languageName: string; variantCount: number; businessUrl?: string },
       GeneratedXDM
-    >('generate_x_dm', { business: currentXBusiness, languageName, variantCount });
+    >('generate_x_dm', {
+      business: currentXBusiness,
+      languageName,
+      variantCount,
+      businessUrl: readBusinessUrl(),
+    });
     renderXDM(currentXDM);
 
     // ----- Step 3+4 : find candidates → verify by sending → top-up loop -----
@@ -2057,7 +2192,10 @@ async function xAutoPipeline() {
     const triedHandles = new Set<string>(); // case-insensitive, prevents re-fetching
     const keywordBatches: string[][] = [[...currentXBusiness.icp.xBioKeywords]];
     const locationPreset = (els.xLocation.value as 'usa' | 'worldwide') ?? 'usa';
-    const MAX_TOP_UP_ROUNDS = 5;
+    // Pump up to 15 rounds — user explicitly asked to "keep going until target
+    // is reached". Cap is purely a safety net to avoid runaway costs if Apify
+    // genuinely runs out of matching profiles for the niche.
+    const MAX_TOP_UP_ROUNDS = 15;
     const candidatesByHandle = new Map<string, XProspect>(); // for re-rendering
 
     els.xSendCard.classList.remove('hidden');
@@ -2145,7 +2283,7 @@ async function xAutoPipeline() {
       els.xHandles.value = handlesToTry.map((h) => `@${h}`).join('\n');
       setStep(
         `📨 Étape 4/4 — Vérification + envoi (${roundLabel}) — ${verifiedOpens.length}/${target}…`,
-        `Tente ${handlesToTry.length} candidats. S'arrête à ${needed} envois réussis. Délai 5-12s humain.`,
+        `Tente ${handlesToTry.length} candidats. S'arrête à ${needed} envois réussis. Délai 3-6 min humain.`,
       );
       els.xSendStatus.classList.remove('hidden');
       els.xSendStatusText.textContent = `Round ${round + 1}: ${handlesToTry.length} candidats, cible ${needed} succès…`;
@@ -2155,6 +2293,7 @@ async function xAutoPipeline() {
         handles: handlesToTry,
         variants: currentXDM.variants,
         targetSuccesses: needed,
+        dailyLimit: readXDmDailyLimit(),
         candidates: newCandidates.map((p) => ({
           handle: p.handle,
           name: p.name,
@@ -2533,6 +2672,95 @@ els.ttLinkBtn.addEventListener('click', tiktokLogin);
 els.ttUnlinkBtn.addEventListener('click', tiktokLogout);
 els.ttPostBtn.addEventListener('click', tiktokPost);
 refreshTikTokAuthStatus();
+
+// ───────────── Business URL + X DM daily limit (sidebar) ─────────────
+
+const BUSINESS_URL_LS_KEY = 'sideloot:business-url:v1';
+const X_DM_DAILY_LIMIT_LS_KEY = 'sideloot:x-dm-daily-limit:v1';
+
+function readBusinessUrl(): string | undefined {
+  const el = document.getElementById('businessUrl') as HTMLInputElement | null;
+  const v = el?.value.trim() || localStorage.getItem(BUSINESS_URL_LS_KEY) || '';
+  return v || undefined;
+}
+function readXDmDailyLimit(): number {
+  const el = document.getElementById('xDmDailyLimit') as HTMLInputElement | null;
+  const n = Number(el?.value || localStorage.getItem(X_DM_DAILY_LIMIT_LS_KEY) || 50);
+  return Math.max(1, Math.min(500, isFinite(n) ? n : 50));
+}
+
+/** Updates the "X used today" counter shown in the sidebar. */
+function updateXDmQuotaDisplay(
+  sentToday: number,
+  dailyLimit: number,
+  consecutiveFails: number,
+  cooldownUntil: number | null,
+) {
+  const el = document.getElementById('xDmQuotaUsed');
+  if (!el) return;
+  const inCooldown = cooldownUntil && cooldownUntil > Date.now();
+  if (inCooldown) {
+    const minsLeft = Math.ceil(((cooldownUntil ?? 0) - Date.now()) / 60000);
+    el.innerHTML = `<span style="color:var(--danger)">🛑 cooldown ${minsLeft}m</span>`;
+  } else if (consecutiveFails >= 3) {
+    el.innerHTML = `<span style="color:#ffa500">⚠️ ${sentToday}/${dailyLimit} (${consecutiveFails}✗)</span>`;
+  } else if (sentToday >= dailyLimit) {
+    el.innerHTML = `<span style="color:var(--danger)">${sentToday}/${dailyLimit} ✋</span>`;
+  } else {
+    el.textContent = `${sentToday}/${dailyLimit}`;
+  }
+}
+
+(() => {
+  // Persist business URL + daily limit edits across reloads. Restore on load.
+  const urlEl = document.getElementById('businessUrl') as HTMLInputElement | null;
+  if (urlEl) {
+    const saved = localStorage.getItem(BUSINESS_URL_LS_KEY) ?? '';
+    if (saved && !urlEl.value) urlEl.value = saved;
+    urlEl.addEventListener('change', () => {
+      try { localStorage.setItem(BUSINESS_URL_LS_KEY, urlEl.value.trim()); } catch { /* ignore */ }
+    });
+  }
+  const limitEl = document.getElementById('xDmDailyLimit') as HTMLInputElement | null;
+  if (limitEl) {
+    const saved = localStorage.getItem(X_DM_DAILY_LIMIT_LS_KEY);
+    if (saved) limitEl.value = saved;
+    limitEl.addEventListener('change', () => {
+      try { localStorage.setItem(X_DM_DAILY_LIMIT_LS_KEY, limitEl.value); } catch { /* ignore */ }
+    });
+  }
+
+  // Sync the server-side persistent quota into the display on page load so
+  // the "X/dailyLimit" counter reflects today's reality even across sessions.
+  fetch('/api/x-dm/quota')
+    .then((r) => r.json())
+    .then((q: { sentToday: number; consecutiveFails: number; cooldownUntil: number | null }) => {
+      updateXDmQuotaDisplay(q.sentToday ?? 0, readXDmDailyLimit(), q.consecutiveFails ?? 0, q.cooldownUntil ?? null);
+    })
+    .catch(() => { /* not linked yet, ignore */ });
+})();
+
+// ───────────── Credits wiring ─────────────
+(() => {
+  const balanceEl = document.getElementById('creditsBalance') as HTMLInputElement | null;
+  const resetBtn = document.getElementById('creditsResetBtn');
+  if (!balanceEl) return;
+  // Initial paint from localStorage value
+  balanceEl.value = String(Math.round(creditsBalance));
+  refreshCreditsDisplay();
+  // Manual edits → update + persist
+  balanceEl.addEventListener('change', () => {
+    const n = Math.max(0, Number(balanceEl.value) || 0);
+    creditsBalance = n;
+    saveCreditBalance(n);
+    refreshCreditsDisplay();
+  });
+  // Reset button: zeroes the run counter (does NOT touch the balance)
+  resetBtn?.addEventListener('click', () => {
+    creditsSpentThisRun = 0;
+    refreshCreditsDisplay();
+  });
+})();
 
 // Source toggle (Veo URI ↔ file upload)
 function setTikTokSource(src: TikTokSource) {

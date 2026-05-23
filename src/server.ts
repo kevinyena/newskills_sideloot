@@ -15,6 +15,7 @@ import {
   unlink as xUnlink,
 } from './skills/runtime/x-api.js';
 import { runSendDMs, SendXDMsInputSchema } from './skills/x_dm/SendXDMsSkill.js';
+import { loadQuota as loadXDmQuota, resetQuota as resetXDmQuota } from './skills/runtime/x-dm-quota.js';
 import {
   buildAuthorizeUrl as buildTikTokAuthUrl,
   handleCallback as handleTikTokCallback,
@@ -161,6 +162,22 @@ app.post('/api/auth/x/logout', async (_req: Request, res: Response) => {
   try {
     await xUnlink();
     res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// ---------- X DM persistent quota (UTC-day counter + stop-loss) ----------
+app.get('/api/x-dm/quota', async (_req: Request, res: Response) => {
+  try {
+    res.json(await loadXDmQuota());
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+app.post('/api/x-dm/quota/reset', async (_req: Request, res: Response) => {
+  try {
+    res.json(await resetXDmQuota());
   } catch (e) {
     res.status(500).json({ error: (e as Error).message });
   }

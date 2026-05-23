@@ -57,21 +57,24 @@ Tu es growth lead spécialisé dans le **DM outreach sur X (Twitter)** pour vend
 # VARIANCE OBLIGATOIRE — process en 2 étapes
 Random seed : {{seed}}
 
-**Étape 1.** Liste 12 ICPs X-actifs prospectables :
-indie hackers (MRR<10k), AI builders, no-code makers, Notion/Airtable solopreneurs, créateurs de templates payants, podcasters indé (<5k listeners), newsletter operators (<5k subs), Substack writers, founders en build-in-public, devs freelance saturés, designers indé en SaaS, content creators YT/TikTok early-stage.
+**NICHE OBLIGATOIRE : FOOTBALL / FOOT / SOCCER.** Tous les business générés ciblent l'écosystème foot : fans hardcore, supporters de clubs, joueurs amateurs, coaches, tipsters, créateurs de contenu foot, FPL managers, collectionneurs de maillots, etc.
 
-**Étape 2.** Convertis le seed hex en entier modulo 12 → c'est l'INDEX. **Prends celui-là, pas l'évidence.** Conçois le business pour cet ICP.
+**Étape 1.** Liste 12 ICPs X-actifs prospectables DANS LE MONDE DU FOOT :
+tipsters / pronostiqueurs foot (<10k followers), Fantasy Premier League (FPL) managers actifs, créateurs de contenu foot sur YouTube/TikTok (<10k subs), journalistes foot indé, podcasters foot ligue 1 / amateurs, coaches amateurs / éducateurs jeunes, supporters ultras d'un club spécifique, revendeurs de maillots vintage / collectionneurs, organisateurs de paris entre potes / cagnottes foot, foot analysts / scouts amateurs, gérants de petits comptes stats/tactique, newsletter operators foot (<5k subs), graphistes / créateurs de visuels post-match.
+
+**Étape 2.** Convertis le seed hex en entier modulo 12 → c'est l'INDEX. **Prends celui-là, pas l'évidence.** Conçois le business foot pour cet ICP.
 
 # CONTRAINTES
-- Le business doit servir CET ICP — pas un fortune 500
-- Évite SaaS B2B mid-market génériques
-- Ticket adapté : un indie ne paie pas 999$/mois
+- Le business doit être 100% ancré dans la culture foot — pas un outil générique repeint en vert
+- Le nom de marque doit sonner foot (référence à un terme tactique, ambiance stade, jargon supporter, club, joueur emblématique, etc.)
+- Évite les idées sur-saturées (yet another fantasy app, yet another maillot dropshipping)
+- Ticket adapté : un fan passionné mais pas riche ne paie pas 999$/mois
 
 # RÈGLES POUR xBioKeywords (CRITIQUE)
-- 1-2 mots max par keyword. Pas de phrases.
-- Identités/rôles/niches en minuscules. "founder", "trader", "indie", "dtc", "saas" — pas "building in public", "AI tinkerer".
-- 6-10 keywords mixant 2-3 LARGES (founder/indie/creator/dev/marketer) + 3-5 NICHE (dtc/saas/crypto/no-code).
-- Test mental : x.com/search?q=KEYWORD&f=user retourne-t-il des centaines de profils ? Si non, rejette.
+- 1-2 mots max par keyword, en minuscules.
+- Identités/rôles/niches foot UNIQUEMENT : "foot", "football", "soccer", "supporter", "fan", "tipster", "prono", "fpl", "fantasy", "coach", "ultras", "psg", "real", "barca", "liverpool", "ligue1", "premier", "scout", "tactique", "stats", etc.
+- 6-10 keywords mixant 2-3 LARGES (foot/football/fan/supporter) + 3-5 NICHE (tipster/prono/fpl/ultras/scout).
+- Test mental : x.com/search?q=KEYWORD&f=user retourne-t-il des centaines de profils foot ? Si non, rejette.
 
 # INPUTS
 - Type imposé (peut être vide): {{businessType}}

@@ -7,6 +7,7 @@ import {
   dmConversationHasEvents,
 } from '../runtime/x-api.js';
 import { expandSpintax } from '../runtime/spintax.js';
+import { checkQuotaOk, recordSuccess, recordFailure } from '../runtime/x-dm-quota.js';
 
 // ----- Schemas -----
 // Raised from 10 → 30 to allow over-attempting candidates. The actual stop
@@ -14,8 +15,12 @@ import { expandSpintax } from '../runtime/spintax.js';
 // 30 is the upper bound to keep one run bounded — beyond that we recommend
 // running another search.
 const HARD_CAP = 30;
-const DEFAULT_DELAY_MIN_MS = 5000;
-const DEFAULT_DELAY_MAX_MS = 12000;
+// 3-6 minutes between successful sends. Cold outreach at burst rates kills
+// the X trust score (we observed cascading 403s after ~10 fast DMs even with
+// 15-30s gaps). This pace looks like a human manually DMing throughout the
+// day and stays under X's anti-spam ML thresholds.
+const DEFAULT_DELAY_MIN_MS = 180_000;  // 3 min
+const DEFAULT_DELAY_MAX_MS = 360_000;  // 6 min
 
 // X credit-based pay-as-you-go pricing (May 2026):
 //   - DM Interaction (Create):  $0.015 per request   (POST /2/dm_conversations/.../messages)
@@ -69,6 +74,36 @@ export const SendXDMsInputSchema = z.object({
     .describe(
       "Stop dès N envois réussis. Permet d'over-tenter (ex: 30 handles → s'arrête à 10 ✓). Les handles non tentés sont émis en `skipped`.",
     ),
+  /**
+   * Daily DM cap. If the persistent quota file shows we've already sent this
+   * many today (UTC day), the loop refuses to start. Default 50.
+   */
+  dailyLimit: z
+    .number()
+    .int()
+    .min(1)
+    .max(500)
+    .default(50)
+    .describe('Cap journalier de DMs réussis (UTC day). Bloque si déjà atteint.'),
+  /**
+   * Consecutive failures threshold that triggers a cooldown. Default 5.
+   * If we hit 5 back-to-back 403s, we assume the X trust score is throttled
+   * and stop the run (refuse to send more for cooldownMinutes).
+   */
+  consecutiveFailsThreshold: z
+    .number()
+    .int()
+    .min(1)
+    .max(20)
+    .default(5)
+    .describe('Nb d\'échecs consécutifs avant de déclencher un cooldown stop-loss.'),
+  cooldownMinutes: z
+    .number()
+    .int()
+    .min(5)
+    .max(24 * 60)
+    .default(60)
+    .describe('Durée du cooldown stop-loss après la cascade d\'échecs (minutes).'),
 });
 export type SendXDMsInput = z.infer<typeof SendXDMsInputSchema>;
 
@@ -120,11 +155,12 @@ export type SendXDMsOutput = z.infer<typeof SendXDMsOutputSchema>;
  * render per-handle progress in real time.
  */
 export type SendProgressEvent =
-  | { kind: 'start'; total: number; targetSuccesses: number; variants: string[]; delayMinMs: number; delayMaxMs: number }
+  | { kind: 'start'; total: number; targetSuccesses: number; variants: string[]; delayMinMs: number; delayMaxMs: number; quotaSentToday: number; dailyLimit: number }
   | { kind: 'attempt'; index: number; handle: string; variant: string }
   | { kind: 'result'; index: number; result: DMResult }
   | { kind: 'delay'; ms: number; nextHandle: string }
-  | { kind: 'skipped'; index: number; handle: string; reason: 'target_reached' }
+  | { kind: 'skipped'; index: number; handle: string; reason: 'target_reached' | 'cooldown_triggered' | 'daily_limit' }
+  | { kind: 'quota'; sentToday: number; dailyLimit: number; consecutiveFails: number; cooldownUntil: number | null }
   | { kind: 'done'; final: SendXDMsOutput };
 
 /**
@@ -188,6 +224,47 @@ export async function runSendDMs(
   const delayMax = Math.max(delayMin, delayMaxRaw);
   // Default: try every handle. Caller can pass targetSuccesses to stop early.
   const targetSuccesses = input.targetSuccesses ?? handles.length;
+  const dailyLimit = input.dailyLimit ?? 50;
+  const consecutiveFailsThreshold = input.consecutiveFailsThreshold ?? 5;
+  const cooldownMinutes = input.cooldownMinutes ?? 60;
+
+  // ── Quota gate at the very start of a run ──────────────────────
+  const quotaCheck = await checkQuotaOk(dailyLimit);
+  if (!quotaCheck.ok) {
+    // We refuse the entire run. The caller (UI) gets a `done` with a
+    // descriptive failReason on every handle.
+    const reasonText =
+      quotaCheck.reason === 'cooldown'
+        ? `Cooldown actif jusqu'à ${new Date(quotaCheck.until ?? 0).toISOString()} (trust score X dans le rouge, on attend pour ne pas aggraver).`
+        : `Daily limit atteint (${quotaCheck.state.sentToday}/${dailyLimit}). Reset à minuit UTC.`;
+    await onEvent?.({
+      kind: 'quota',
+      sentToday: quotaCheck.state.sentToday,
+      dailyLimit,
+      consecutiveFails: quotaCheck.state.consecutiveFails,
+      cooldownUntil: quotaCheck.state.cooldownUntil,
+    });
+    for (let i = 0; i < handles.length; i++) {
+      await onEvent?.({
+        kind: 'skipped',
+        index: i,
+        handle: handles[i]!,
+        reason: quotaCheck.reason === 'cooldown' ? 'cooldown_triggered' : 'daily_limit',
+      });
+    }
+    const final: SendXDMsOutput = {
+      results: [],
+      sentCount: 0,
+      failedCount: 0,
+      skippedCount: handles.length,
+      stoppedEarly: true,
+      cost: { userLookupCalls: 0, dmSendCalls: 0, dmSendSuccesses: 0, costUsdEstimate: 0 },
+    };
+    // eslint-disable-next-line no-console
+    console.warn(`[send_x_dms] BLOCKED: ${reasonText}`);
+    await onEvent?.({ kind: 'done', final });
+    return final;
+  }
 
   await onEvent?.({
     kind: 'start',
@@ -196,6 +273,8 @@ export async function runSendDMs(
     variants,
     delayMinMs: delayMin,
     delayMaxMs: delayMax,
+    quotaSentToday: quotaCheck.state.sentToday,
+    dailyLimit,
   });
 
   const results: DMResult[] = [];
@@ -260,6 +339,15 @@ export async function runSendDMs(
       dmSendCalls++;
       const dm = await sendDm(userId!, variant);
       dmSendSuccesses++;
+      // Persist ✓ in the quota state — daily counter + reset consecutive fails.
+      const newQuota = await recordSuccess();
+      await onEvent?.({
+        kind: 'quota',
+        sentToday: newQuota.sentToday,
+        dailyLimit,
+        consecutiveFails: newQuota.consecutiveFails,
+        cooldownUntil: newQuota.cooldownUntil,
+      });
       const result: DMResult = {
         handle,
         status: 'sent',
@@ -269,8 +357,16 @@ export async function runSendDMs(
       };
       results.push(result);
       // eslint-disable-next-line no-console
-      console.log(`[send_x_dms] ${i + 1}/${handles.length} → @${handle} ✓ sent (event=${dm.dmEventId})`);
+      console.log(`[send_x_dms] ${i + 1}/${handles.length} → @${handle} ✓ sent (event=${dm.dmEventId}) · today=${newQuota.sentToday}/${dailyLimit}`);
       await onEvent?.({ kind: 'result', index: i, result });
+      // Stop hard if we've hit the daily cap during this run.
+      if (newQuota.sentToday >= dailyLimit) {
+        stoppedEarly = true;
+        for (let j = i + 1; j < handles.length; j++) {
+          await onEvent?.({ kind: 'skipped', index: j, handle: handles[j]!, reason: 'daily_limit' });
+        }
+        break;
+      }
     } catch (e) {
       const msg = (e as Error).message;
       // X sometimes returns 4xx even when the message landed. If the failure
@@ -283,9 +379,15 @@ export async function runSendDMs(
         try {
           const verify = await dmConversationHasEvents(userId!);
           if (verify.exists) {
+            // UI-level classification only: show "✓ verified" so the user
+            // knows the DM probably landed despite the 403. But DO NOT count
+            // this toward the daily quota — we can't distinguish a new send
+            // from an existing prior conversation, so false positives would
+            // wrongly bump the counter. Daily quota counts ONLY confirmed
+            // 200 OK from X (real `sendDm` success path above).
             status = 'likely_sent';
-            dmSendSuccesses++; // count for the targetSuccesses gate
-            verifyNote = ` · verified: convo has ${verify.eventCount ?? 'some'} events`;
+            dmSendSuccesses++; // count for the targetSuccesses gate (local)
+            verifyNote = ` · verified: convo has ${verify.eventCount ?? 'some'} events (not counted in daily quota)`;
           }
         } catch {
           // Verification call failed — keep status as 'failed'.
@@ -307,6 +409,33 @@ export async function runSendDMs(
         } ${msg}${verifyNote}`,
       );
       await onEvent?.({ kind: 'result', index: i, result });
+
+      // If the failure is a real X refusal (not a lookup error), bump the
+      // consecutive-failures counter. After N in a row, stop-loss the run.
+      if (status === 'failed' && failureKind === 'x_refused') {
+        const { state: q, cooldownTriggered } = await recordFailure({
+          consecutiveFailsThreshold,
+          cooldownMinutes,
+        });
+        await onEvent?.({
+          kind: 'quota',
+          sentToday: q.sentToday,
+          dailyLimit,
+          consecutiveFails: q.consecutiveFails,
+          cooldownUntil: q.cooldownUntil,
+        });
+        if (cooldownTriggered) {
+          stoppedEarly = true;
+          // eslint-disable-next-line no-console
+          console.warn(
+            `[send_x_dms] STOP-LOSS triggered (${q.consecutiveFails} 403s in a row). Cooldown for ${cooldownMinutes} min.`,
+          );
+          for (let j = i + 1; j < handles.length; j++) {
+            await onEvent?.({ kind: 'skipped', index: j, handle: handles[j]!, reason: 'cooldown_triggered' });
+          }
+          break;
+        }
+      }
     }
 
     // Variable delay between sends — except after the last one.

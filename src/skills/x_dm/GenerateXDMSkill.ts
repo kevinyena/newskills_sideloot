@@ -13,10 +13,18 @@ export const GenerateXDMInputSchema = z.object({
   variantCount: z
     .number()
     .int()
-    .min(6)
-    .max(20)
-    .default(6)
-    .describe('Nb de variantes à générer après expansion Spintax. Default 6 (minimum demandé).'),
+    .min(30)
+    .max(60)
+    .default(30)
+    .describe(
+      'Nb minimum de variantes uniques à générer après expansion Spintax. Default 30. X anti-spam détecte les patterns sémantiques — plus de variations = score de confiance préservé.',
+    ),
+  businessUrl: z
+    .string()
+    .optional()
+    .describe(
+      "URL du business (site web, landing page) à inclure naturellement dans le DM. Si fourni, Claude l'intègre dans le template Spintax sous une forme conversationnelle (pas de bloc 'visit ___')." ,
+    ),
 });
 export type GenerateXDMInput = z.infer<typeof GenerateXDMInputSchema>;
 
@@ -79,19 +87,31 @@ The good opener mentions the product in the first beat, the relevance to them in
 # MISSION
 Generate ONE Spintax template in {{languageName}} using {option1/option2/option3} syntax on the variable parts. Server-side expansion will produce {{variantCount}}+ unique variants.
 
-# SPINTAX CONSTRAINTS
-- 4 to 6 spintax groups in the template, 3 to 5 options each.
-- Options within a group are interchangeable (same meaning, different words). No redundancy.
+# SPINTAX CONSTRAINTS (HARD — enforced by code)
+- The total number of unique combinations MUST be ≥ {{variantCount}}. With {{variantCount}} = 30, you need e.g. 5 groups × 3 options + 1 group × 2 options = 3^5 × 2 = 486 combos. Or 4 groups × 4 options = 256. Pick a layout that gives WAY more than {{variantCount}}.
+- 5 to 7 spintax groups in the template (more groups = more semantic variety).
+- 3 to 5 options per group.
+- Options within a group must be **semantically different**, not just synonyms. e.g. "{built a tool/hacked together a script/just shipped a thing}" — different vibes, not "{made/created/built}".
 - No curly braces outside of spintax groups.
 - No {firstName} or similar placeholders. The DM is generic for the ICP, not per-prospect personalized.
-- Do NOT use em dash inside spintax options either. Verify every option.
+- Do NOT use em dash inside spintax options. Verify every option.
+
+# WHY THIS MATTERS
+X's anti-spam ML now compares semantic embeddings across recent outbound DMs from your account. If 30 cold DMs share the same skeleton with surface-level word swaps, your trust score tanks within 8-10 sends and EVERY subsequent DM gets shadow-blocked (403). So vary the STRUCTURE, not just words.
 
 # VARIANCE
 Random seed: {{seed}}
 
 # INPUTS
 - Business: {{business}}
+- Business URL (include naturally in the message if non-empty, otherwise ignore): {{businessUrl}}
 - Language for the DM: {{languageName}}
+
+# BUSINESS URL HANDLING
+If a businessUrl is provided, integrate it inside ONE of the spintax groups as a soft mention, e.g.:
+  "{want the link? {{businessUrl}}/free if you’re curious|drop the link here {{businessUrl}}|the page is {{businessUrl}} if you wanna peek}"
+NEVER put it as a separate "Visit our website: ___" block. Always conversational.
+If businessUrl is empty, skip the link entirely (soft CTA stays "want the link?" or similar).
 
 # CALIBRATION EXAMPLE (English, for STYLE only, do NOT copy verbatim, generate fresh in {{languageName}})
 "{Built/Shipped/Just put out} {PRODUCT_DESC} for {ICP_TYPE}. {Saw you're/Noticed you're/Looks like you're} {ICP_ACTIVITY}, figured it'd {save you a chunk of time/be up your alley/click}. {Free for the first month/Open beta/Yours to try} if you want the link, no pitch deck."
@@ -125,11 +145,12 @@ export class GenerateXDMSkill implements BaseSkill<GenerateXDMInput, GeneratedXD
 
   async execute(input: GenerateXDMInput, _ctx?: SkillContext): Promise<GeneratedXDM> {
     const seed = newSeed();
-    const target = input.variantCount ?? 6;
+    const target = input.variantCount ?? 30;
     const userMessage = renderTemplate(this.prompt, {
       business: input.business,
       languageName: input.languageName,
       variantCount: target,
+      businessUrl: input.businessUrl ?? '',
       seed,
     });
     const raw = await callClaude({
