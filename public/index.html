@@ -466,8 +466,12 @@
           </div>
           <p class="muted small" style="margin-top:10px">
             🔍 Recherche via <strong>Apify apidojo/twitter-user-scraper</strong> sur <code>x.com/search?q=...&f=user</code>.
-            <strong>Filtres actifs</strong> : (1) keyword dans bio/handle/nom, (2) bio anglophone (USA preset), (3) <strong>DMs probablement ouverts</strong> (hint bio 📩 / "DM me" OR ≤5k followers).
-            Itère + expand keywords automatiquement jusqu'à atteindre le nombre demandé. ~30s-2 min par itération.
+            <strong>Filtres actifs</strong> :
+            (1) upstream <strong>≤ 10k followers</strong> appliqué dès le retour Apify,
+            (2) keyword dans bio/handle/nom,
+            (3) bio anglophone (USA preset),
+            (4) pas un compte privé/protégé.
+            Itère + expand keywords automatiquement jusqu'à atteindre le nombre demandé.
           </p>
         </div>
       </div>

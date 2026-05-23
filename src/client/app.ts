@@ -2223,6 +2223,7 @@ async function xAutoPipeline() {
           locationPreset: 'usa' | 'worldwide';
           openDmFilter: 'strict' | 'off';
           excludeHandles: string[];
+          maxFollowers: number;
         },
         FindXProspectsOutput
       >('find_x_prospects', {
@@ -2236,6 +2237,10 @@ async function xAutoPipeline() {
         // we keep going until target successes.
         openDmFilter: 'off',
         excludeHandles: Array.from(triedHandles),
+        // Upstream cap : drop >10k followers profiles right at the Apify
+        // response stage. Smaller accounts have open DMs more often + much
+        // higher reply rate for cold outreach.
+        maxFollowers: 10_000,
       });
       apifyCost += findOut.stats.costUsdActual ?? 0;
       refreshCost();
@@ -2392,8 +2397,14 @@ async function xAutoPipeline() {
       }%. Affichage uniquement des profils dont le DM est bien passé.`,
     );
   } catch (e) {
-    showError(`Pipeline auto interrompu : ${(e as Error).message}`);
-    setStep('✗ Pipeline interrompu', (e as Error).message);
+    const msg = (e as Error).message;
+    // Friendlier message for the common case of a server-side stream death.
+    const hint =
+      msg.toLowerCase().includes('network') || msg.toLowerCase().includes('fetch') || msg.toLowerCase().includes('stream')
+        ? ' (le stream SSE a été coupé — souvent un restart du serveur, un refresh de page, ou un timeout réseau pendant les longs délais 3-6 min entre DMs. Les DMs déjà envoyés sont bien partis, regarde dans ton X inbox pour vérifier.)'
+        : '';
+    showError(`Pipeline auto interrompu : ${msg}${hint}`);
+    setStep('✗ Pipeline interrompu', msg);
   } finally {
     els.xAutoBtn.disabled = false;
     els.xRandomBtn.disabled = false;

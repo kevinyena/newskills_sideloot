@@ -199,6 +199,14 @@ app.post('/api/x-dm/send-stream', async (req: Request, res: Response) => {
   res.flushHeaders?.();
   res.socket?.setNoDelay(true);
   res.socket?.setKeepAlive(true);
+  // Disable ANY socket timeout — with 3-6 min delays between DMs, a full run
+  // can easily span 20-30 minutes. Default Node/Express timeouts would kill
+  // the stream mid-way and the browser would see ERR_INCOMPLETE_CHUNKED_ENCODING.
+  res.socket?.setTimeout(0);
+  // Also disable the request-level timeout (Express sets 2 min by default
+  // in some setups, even though Node default is 0).
+  req.setTimeout(0);
+  res.setTimeout?.(0);
 
   // ──────────────────────────────────────────────────────────────
   // SSE flushing — true real-time delivery
@@ -235,10 +243,26 @@ app.post('/api/x-dm/send-stream', async (req: Request, res: Response) => {
     console.log(`[SSE] req closed — was it expected? sent=${closed ? 'completed' : 'mid-stream'}`);
     closed = true;
   });
+  // Also listen on the socket itself: if it dies (kernel TCP timeout, ngrok
+  // reconnect, etc.) we want to know BEFORE the next write fails silently.
+  res.socket?.on('close', () => {
+    if (!closed) {
+      // eslint-disable-next-line no-console
+      console.log('[SSE] socket closed unexpectedly — flagging stream as dead');
+      closed = true;
+    }
+  });
 
+  // Heartbeat every 5s keeps the connection visible to any intermediate
+  // proxy/timeout. If a heartbeat WRITE fails, that's our smoke-test that
+  // the socket is dead — we set `closed=true` so runSendDMs stops emitting.
   const heartbeat = setInterval(() => {
     if (closed) return;
-    writeAndFlush(`: ping ${Date.now()}\n\n`).catch(() => {});
+    writeAndFlush(`: ping ${Date.now()}\n\n`).catch(() => {
+      // eslint-disable-next-line no-console
+      console.warn('[SSE] heartbeat write failed — marking stream closed');
+      closed = true;
+    });
   }, 5000);
 
   try {

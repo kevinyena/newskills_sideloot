@@ -133,6 +133,15 @@ export const FindXProspectsInputSchema = z.object({
     .describe(
       "Handles à exclure du résultat (case-insensitive). Sert au top-up loop : on évite de re-retourner des candidats déjà tentés.",
     ),
+  maxFollowers: z
+    .number()
+    .int()
+    .min(0)
+    .max(10_000_000)
+    .default(10_000)
+    .describe(
+      "Cap upstream sur le nb de followers. Appliqué dès le retour Apify (avant tout autre filtre). Default 10 000 — les petits comptes ont DMs ouverts plus souvent + meilleur taux de réponse pour cold outreach.",
+    ),
 });
 export type FindXProspectsInput = z.infer<typeof FindXProspectsInputSchema>;
 
@@ -261,6 +270,7 @@ export class FindXProspectsSkill
     let totalCost = 0;
     const locationPreset = input.locationPreset ?? 'usa';
     const openDmFilter = input.openDmFilter ?? 'strict';
+    const maxFollowers = input.maxFollowers ?? 10_000;
     // Lowercase set of handles to exclude from results (top-up loop).
     const excludeLower = new Set(
       (input.excludeHandles ?? []).map((h) => h.replace(/^@/, '').toLowerCase()),
@@ -282,7 +292,7 @@ export class FindXProspectsSkill
     ): Promise<void> => {
       let res;
       try {
-        res = await searchXUsersByQuery({ searchTerms: queryTerms, maxItems });
+        res = await searchXUsersByQuery({ searchTerms: queryTerms, maxItems, maxFollowers });
       } catch (e) {
         // Hard fail — fetch threw. Stop the loop because this is likely a
         // token/network issue that won't fix itself on retry.
