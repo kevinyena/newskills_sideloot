@@ -22,7 +22,15 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TOKENS_PATH = path.resolve(__dirname, '..', '..', '..', '.data', 'x-tokens.json');
 
-const X_AUTHORIZE_URL = 'https://twitter.com/i/oauth2/authorize';
+// Migration aftermath: X.com is the canonical domain since 2023, but the
+// OAuth page on twitter.com has a broken session-cookie handshake — login
+// succeeds, session cookie is set on x.com (not twitter.com), and the
+// twitter.com OAuth page can't read it → infinite "Log in" loop. The fix
+// is to send users directly to x.com OAuth, which DOES read the x.com
+// session correctly. Requires the user to be logged in to x.com in the
+// browser before clicking Link — which is the default since x.com is now
+// the only entry point for normal X usage.
+const X_AUTHORIZE_URL = 'https://x.com/i/oauth2/authorize';
 const X_TOKEN_URL = 'https://api.twitter.com/2/oauth2/token';
 const X_API_BASE = 'https://api.twitter.com/2';
 const SCOPES = ['tweet.read', 'users.read', 'dm.write', 'offline.access'];
