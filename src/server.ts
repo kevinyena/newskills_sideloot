@@ -23,11 +23,28 @@ import {
   unlink as tikTokUnlink,
   fetchPublishStatus as fetchTikTokPublishStatus,
   postVideo as postTikTokVideo,
-  type PostMode as TikTokPostMode,
-} from './skills/runtime/tiktok-api.js';
+} from './skills/runtime/zernio-api.js';
+import {
+  buildAuthorizeUrl as buildInstaAuthUrl,
+  handleCallback as handleInstaCallback,
+  getStatus as getInstaStatus,
+  unlink as instaUnlink,
+  fetchPublishStatus as fetchInstaPublishStatus,
+  postVideo as postInstaVideo,
+} from './skills/runtime/insta-api.js';
+type TikTokPostMode = 'inbox' | 'direct';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
+
+function escapeHtml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -282,9 +299,9 @@ app.post('/api/x-dm/send-stream', async (req: Request, res: Response) => {
 });
 
 // ---------- TikTok OAuth ----------
-app.get('/api/auth/tiktok/login', (_req: Request, res: Response) => {
+app.get('/api/auth/tiktok/login', async (req: Request, res: Response) => {
   try {
-    const { url } = buildTikTokAuthUrl();
+    const { url } = await buildTikTokAuthUrl(req.headers.host);
     res.redirect(url);
   } catch (e) {
     res.status(500).send(`TikTok OAuth login failed: ${(e as Error).message}`);
@@ -292,27 +309,51 @@ app.get('/api/auth/tiktok/login', (_req: Request, res: Response) => {
 });
 
 app.get('/api/auth/tiktok/callback', async (req: Request, res: Response) => {
-  const code = req.query.code as string | undefined;
-  const state = req.query.state as string | undefined;
   const error = req.query.error as string | undefined;
+  const errorMessage = req.query.error_message as string | undefined;
   if (error) {
-    return res.status(400).send(`<h1>TikTok OAuth refusé</h1><p>${error}</p><a href="/">Retour</a>`);
+    return res.status(400).send(`
+      <!doctype html><meta charset="utf-8">
+      <title>Erreur de connexion</title>
+      <style>body{font-family:system-ui;background:#0b0d12;color:#e7eaf0;padding:40px;max-width:520px;margin:auto}
+        a{color:#7c5cff}.err{color:#ff5050}</style>
+      <h1 class="err">✗ Échec de la connexion TikTok</h1>
+      <p><strong>Détails :</strong> ${escapeHtml(errorMessage ?? error)}</p>
+      <p>Essaie de fermer cet onglet et de recliquer sur le bouton de connexion.</p>
+      <a href="/">Retour</a>
+    `);
   }
-  if (!code || !state) {
-    return res.status(400).send('<h1>OAuth callback invalide</h1><a href="/">Retour</a>');
+
+  const accountId = req.query.accountId as string | undefined;
+  const username = req.query.username as string | undefined;
+  const profileId = req.query.profileId as string | undefined;
+
+  if (!accountId || !username || !profileId) {
+    return res.status(400).send(`
+      <!doctype html><meta charset="utf-8">
+      <title>Erreur de connexion</title>
+      <style>body{font-family:system-ui;background:#0b0d12;color:#e7eaf0;padding:40px;max-width:520px;margin:auto}
+        a{color:#7c5cff}</style>
+      <h1>Callback Zernio invalide</h1>
+      <p>Les paramètres requis sont absents de la réponse Zernio.</p>
+      <a href="/">Retour</a>
+    `);
   }
   try {
-    const stored = await handleTikTokCallback({ code, state });
+    const stored = await handleTikTokCallback({
+      accountId,
+      username,
+      profileId,
+    });
     res.send(`
       <!doctype html><meta charset="utf-8">
       <title>TikTok linked</title>
       <style>body{font-family:system-ui;background:#0b0d12;color:#e7eaf0;padding:40px;max-width:520px;margin:auto}
         a{color:#7c5cff}.ok{color:#2bd4a0}</style>
-      <h1>✓ Compte TikTok linké</h1>
-      <p>Connecté en tant que <strong>${stored.displayName ?? stored.openId}</strong></p>
-      <p class="ok">Scopes: ${stored.scopes.join(', ')}</p>
+      <h1>✓ Compte TikTok linké via Zernio</h1>
+      <p>Connecté en tant que <strong>${stored.username}</strong></p>
       <p>Tu peux fermer cet onglet et retourner sur <a href="/">l'app</a>.</p>
-      <script>window.opener && window.opener.postMessage({type:'tiktok_linked', displayName:'${stored.displayName ?? ''}'}, '*'); setTimeout(()=>window.close(), 1500);</script>
+      <script>window.opener && window.opener.postMessage({type:'tiktok_linked', displayName:'${stored.username}'}, '*'); setTimeout(()=>window.close(), 1500);</script>
     `);
   } catch (e) {
     res.status(500).send(`<h1>TikTok OAuth failed</h1><pre>${(e as Error).message}</pre><a href="/">Retour</a>`);
@@ -331,6 +372,126 @@ app.post('/api/auth/tiktok/logout', async (_req: Request, res: Response) => {
   try {
     await tikTokUnlink();
     res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// ---------- Instagram OAuth ----------
+app.get('/api/auth/insta/login', async (req: Request, res: Response) => {
+  try {
+    const { url } = await buildInstaAuthUrl(req.headers.host);
+    res.redirect(url);
+  } catch (e) {
+    res.status(500).send(`Instagram OAuth login failed: ${(e as Error).message}`);
+  }
+});
+
+app.get('/api/auth/insta/callback', async (req: Request, res: Response) => {
+  const error = req.query.error as string | undefined;
+  const errorMessage = req.query.error_message as string | undefined;
+  if (error) {
+    return res.status(400).send(`
+      <!doctype html><meta charset="utf-8">
+      <title>Erreur de connexion</title>
+      <style>body{font-family:system-ui;background:#0b0d12;color:#e7eaf0;padding:40px;max-width:520px;margin:auto}
+        a{color:#7c5cff}.err{color:#ff5050}</style>
+      <h1 class="err">✗ Échec de la connexion Instagram</h1>
+      <p><strong>Détails :</strong> ${escapeHtml(errorMessage ?? error)}</p>
+      <p>Essaie de fermer cet onglet et de recliquer sur le bouton de connexion.</p>
+      <a href="/">Retour</a>
+    `);
+  }
+
+  const accountId = req.query.accountId as string | undefined;
+  const username = req.query.username as string | undefined;
+  const profileId = req.query.profileId as string | undefined;
+
+  if (!accountId || !username || !profileId) {
+    return res.status(400).send(`
+      <!doctype html><meta charset="utf-8">
+      <title>Erreur de connexion</title>
+      <style>body{font-family:system-ui;background:#0b0d12;color:#e7eaf0;padding:40px;max-width:520px;margin:auto}
+        a{color:#7c5cff}</style>
+      <h1>Callback Zernio invalide</h1>
+      <p>Les paramètres requis sont absents de la réponse Zernio.</p>
+      <a href="/">Retour</a>
+    `);
+  }
+  try {
+    const stored = await handleInstaCallback({
+      accountId,
+      username,
+      profileId,
+    });
+    res.send(`
+      <!doctype html><meta charset="utf-8">
+      <title>Instagram linked</title>
+      <style>body{font-family:system-ui;background:#0b0d12;color:#e7eaf0;padding:40px;max-width:520px;margin:auto}
+        a{color:#7c5cff}.ok{color:#2bd4a0}</style>
+      <h1>✓ Compte Instagram linké via Zernio</h1>
+      <p>Connecté en tant que <strong>${stored.username}</strong></p>
+      <p>Tu peux fermer cet onglet et retourner sur <a href="/">l'app</a>.</p>
+      <script>window.opener && window.opener.postMessage({type:'insta_linked', displayName:'${stored.username}'}, '*'); setTimeout(()=>window.close(), 1500);</script>
+    `);
+  } catch (e) {
+    res.status(500).send(`<h1>Instagram OAuth failed</h1><pre>${(e as Error).message}</pre><a href="/">Retour</a>`);
+  }
+});
+
+app.get('/api/auth/insta/status', async (_req: Request, res: Response) => {
+  try {
+    res.json(await getInstaStatus());
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/auth/insta/logout', async (_req: Request, res: Response) => {
+  try {
+    await instaUnlink();
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// ---------- Instagram: upload + post a LOCAL FILE ----------
+app.post(
+  '/api/insta/upload-and-post',
+  express.raw({ type: 'video/*', limit: '64mb' }),
+  async (req: Request, res: Response) => {
+    try {
+      const buffer = req.body as Buffer;
+      if (!buffer || buffer.length === 0) {
+        return res.status(400).json({ error: 'corps de requête vide' });
+      }
+      const captionB64 = req.headers['x-insta-caption'] as string | undefined;
+      const caption = captionB64 ? Buffer.from(captionB64, 'base64').toString('utf-8') : undefined;
+
+      const { publishId, finalStatus } = await postInstaVideo({
+        videoBuffer: buffer,
+        caption,
+      });
+
+      res.json({
+        publishId,
+        status: finalStatus.status === 'PUBLISH_COMPLETE' ? 'published' : 'failed',
+        failReason: finalStatus.failReason,
+        publicPostUrl: finalStatus.publicPostUrl,
+        videoSizeBytes: buffer.length,
+      });
+    } catch (e) {
+      res.status(500).json({ error: (e as Error).message });
+    }
+  }
+);
+
+app.get('/api/insta/publish-status', async (req: Request, res: Response) => {
+  try {
+    const publishId = req.query.publishId as string | undefined;
+    if (!publishId) return res.status(400).json({ error: 'publishId manquant' });
+    res.json(await fetchInstaPublishStatus(publishId));
   } catch (e) {
     res.status(500).json({ error: (e as Error).message });
   }

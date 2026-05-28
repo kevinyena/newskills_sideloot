@@ -29,6 +29,8 @@ import { GenerateXDMSkill } from './x_dm/GenerateXDMSkill.js';
 import { SendXDMsSkill } from './x_dm/SendXDMsSkill.js';
 import { PostTikTokVideoSkill } from './tiktok/PostTikTokVideoSkill.js';
 import { GenerateTikTokCaptionSkill } from './tiktok/GenerateTikTokCaptionSkill.js';
+import { PostInstagramVideoSkill } from './insta/PostInstagramVideoSkill.js';
+import { GenerateInstagramCaptionSkill } from './insta/GenerateInstagramCaptionSkill.js';
 
 export { type BaseSkill, type SkillContext, type SkillType } from './BaseSkill.js';
 export { renderTemplate } from './runtime/render.js';
@@ -51,6 +53,8 @@ export {
   SendXDMsSkill,
   PostTikTokVideoSkill,
   GenerateTikTokCaptionSkill,
+  PostInstagramVideoSkill,
+  GenerateInstagramCaptionSkill,
 };
 
 /** All registered skills. New skills: import + add here. */
@@ -72,6 +76,8 @@ export const ALL_SKILLS: ReadonlyArray<BaseSkill> = [
   new SendXDMsSkill(),
   new PostTikTokVideoSkill(),
   new GenerateTikTokCaptionSkill(),
+  new PostInstagramVideoSkill(),
+  new GenerateInstagramCaptionSkill(),
 ];
 
 /** Look up a skill by its technical `name`. */
@@ -140,6 +146,7 @@ const CATEGORY_DISPLAY: Record<string, { name: string; icon: string; order: numb
   maps_grounding: { name: 'Maps Grounding', icon: '🗺️', order: 4 },
   tiktok: { name: 'TikTok', icon: '🎵', order: 5 },
   x_dm: { name: 'X DM', icon: '𝕏', order: 6 },
+  insta: { name: 'Instagram', icon: '📸', order: 7 },
 };
 
 function defaultDisplay(category: string, fallbackOrder: number) {

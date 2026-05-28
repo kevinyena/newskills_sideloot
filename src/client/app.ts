@@ -329,6 +329,11 @@ const els = {
   ttPrivacy: $<HTMLSelectElement>('ttPrivacy'),
   ttCaption: $<HTMLTextAreaElement>('ttCaption'),
   ttPostBtn: $<HTMLButtonElement>('ttPostBtn'),
+  ttSuggestBtn: $<HTMLButtonElement>('ttSuggestBtn'),
+  ttSuggestedIdeaCard: $('ttSuggestedIdeaCard'),
+  ttSuggestedBizName: $('ttSuggestedBizName'),
+  ttSuggestedBizType: $('ttSuggestedBizType'),
+  ttSuggestedBizPitch: $('ttSuggestedBizPitch'),
   ttStatus: $('ttStatus'),
   ttStatusText: $('ttStatusText'),
   ttResult: $('ttResult'),
@@ -340,6 +345,28 @@ const els = {
   ttSourceFilePanel: $('ttSourceFilePanel'),
   ttFileInput: $<HTMLInputElement>('ttFileInput'),
   ttFileInfo: $('ttFileInfo'),
+  // Instagram panel
+  igAuthStatus: $('igAuthStatus'),
+  igLinkBtn: $<HTMLButtonElement>('igLinkBtn'),
+  igUnlinkBtn: $<HTMLButtonElement>('igUnlinkBtn'),
+  igVideoUri: $<HTMLInputElement>('igVideoUri'),
+  igCaption: $<HTMLTextAreaElement>('igCaption'),
+  igPostBtn: $<HTMLButtonElement>('igPostBtn'),
+  igSuggestBtn: $<HTMLButtonElement>('igSuggestBtn'),
+  igSuggestedIdeaCard: $('igSuggestedIdeaCard'),
+  igSuggestedBizName: $('igSuggestedBizName'),
+  igSuggestedBizType: $('igSuggestedBizType'),
+  igSuggestedBizPitch: $('igSuggestedBizPitch'),
+  igStatus: $('igStatus'),
+  igStatusText: $('igStatusText'),
+  igResult: $('igResult'),
+  igResultBody: $('igResultBody'),
+  igSourceVeoBtn: $<HTMLButtonElement>('igSourceVeoBtn'),
+  igSourceFileBtn: $<HTMLButtonElement>('igSourceFileBtn'),
+  igSourceVeoPanel: $('igSourceVeoPanel'),
+  igSourceFilePanel: $('igSourceFilePanel'),
+  igFileInput: $<HTMLInputElement>('igFileInput'),
+  igFileInfo: $('igFileInfo'),
 };
 
 /** Which video source the TikTok panel is currently using. */
@@ -2446,6 +2473,7 @@ interface PostTikTokVideoOutput {
   status: 'inbox_delivered' | 'published' | 'failed' | 'pending';
   failReason?: string;
   publicPostId?: string;
+  publicPostUrl?: string;
   videoSizeBytes: number;
   fellBackToInbox?: boolean;
   fallbackReason?: string;
@@ -2606,65 +2634,23 @@ async function tiktokPostFromFile(file: File, p: TikTokPostParams) {
   }
 }
 
-/**
- * Renders the "where is my video?" guide that appears whenever an upload
- * lands in the TikTok inbox (either intentionally or via the auto fallback
- * from direct-post). API uploads do NOT appear in the profile's "Drafts"
- * tab — they live in the Inbox/Activity feed, which most users miss.
- */
-function inboxLocationGuideHtml(opts: { fellBack?: boolean } = {}): string {
-  const intro = opts.fellBack
-    ? `<p style="margin:0 0 8px"><strong>📥 La vidéo a atterri dans ton <em>Inbox</em> TikTok</strong> <span class="muted small">(direct post refusé par TikTok sandbox parce que le compte est public — fallback inbox auto)</span></p>`
-    : `<p style="margin:0 0 8px"><strong>📥 La vidéo a atterri dans ton <em>Inbox</em> TikTok</strong></p>`;
-  return `
-    <div style="margin-top:10px;padding:12px 14px;background:rgba(124,92,255,0.07);border:1px solid var(--border);border-radius:10px">
-      ${intro}
-      <p class="muted small" style="margin:0 0 6px"><strong>⚠️ Elle n'est PAS dans "Drafts" du profile.</strong> Voici exactement où la trouver :</p>
-      <ol class="muted small" style="margin:6px 0 8px 18px;line-height:1.6">
-        <li><strong>Force-quit puis rouvre</strong> l'app TikTok sur ton téléphone (clear le cache local — sinon la notif ne s'affiche pas)</li>
-        <li>Tap l'onglet <strong>Inbox</strong> en bas <span class="muted small">(icône enveloppe/cloche, juste à gauche du Profile)</span></li>
-        <li>Section <strong>"Activity"</strong> ou <strong>"System Notifications"</strong> en haut</li>
-        <li>Cherche une notif type :
-          <ul style="margin:4px 0 4px 18px">
-            <li><em>"You have a draft from an external app"</em></li>
-            <li><em>"Continue editing your video"</em></li>
-            <li><em>"sideloot uploaded a video"</em></li>
-          </ul>
-        </li>
-        <li>Tap dessus → ouvre l'éditeur TikTok avec ta vidéo → ajoute caption/sound/cover → <strong>Post</strong></li>
-      </ol>
-      <details style="margin-top:6px">
-        <summary class="muted small">🔎 Toujours rien après ces étapes ?</summary>
-        <p class="muted small" style="margin-top:6px">
-          Option A : essaie <strong>TikTok Studio</strong> (Profile → menu ☰ en haut à droite → Studio → onglet Inbox).<br>
-          Option B : limitation sandbox connue — les tester accounts ne reçoivent pas toujours les inbox notifs. Workaround : passe ton compte TikTok en <strong>privé</strong> (Settings → Privacy → Private account), relance un upload, le direct post passera et la vidéo apparaîtra publiée (visible privé seulement).<br>
-          Option C : query le statut via le publishId ci-dessus à <code>/api/tiktok/publish-status?publishId=...</code> pour confirmer que TikTok a bien <code>SEND_TO_USER_INBOX</code>.
-        </p>
-      </details>
-    </div>
-  `;
-}
-
 function renderTikTokResult(out: PostTikTokVideoOutput) {
   const statusBadge =
     out.status === 'published'
-      ? '<span class="x-linked-badge" style="background:rgba(43,212,160,0.15)">✓ publié</span>'
+      ? '<span class="x-linked-badge" style="background:rgba(43,212,160,0.15)">✓ Publié avec succès !</span>'
       : out.status === 'inbox_delivered'
-        ? (out.fellBackToInbox
-            ? '<span class="x-linked-badge" style="background:rgba(124,92,255,0.15)">📥 fallback inbox</span>'
-            : '<span class="x-linked-badge" style="background:rgba(124,92,255,0.15)">📥 inbox TikTok</span>')
+        ? '<span class="x-linked-badge" style="background:rgba(124,92,255,0.15)">📥 Envoyé dans la boîte de réception (Brouillon)</span>'
         : out.status === 'pending'
-          ? '<span class="x-linked-badge" style="background:rgba(255,200,0,0.15)">⏳ traitement TikTok en cours</span>'
-          : '<span class="x-linked-badge" style="background:rgba(255,80,80,0.15)">✗ échec</span>';
+          ? '<span class="x-linked-badge" style="background:rgba(255,200,0,0.15)">⏳ Traitement en cours sur TikTok...</span>'
+          : '<span class="x-linked-badge" style="background:rgba(255,80,80,0.15)">✗ Échec de la publication</span>';
   const sizeStr = `${(out.videoSizeBytes / 1_000_000).toFixed(2)} MB`;
-  const postUrl = out.publicPostId
-    ? `<p>Lien post : <a href="https://www.tiktok.com/video/${escapeAttr(out.publicPostId)}" target="_blank" rel="noopener noreferrer">tiktok.com/video/${escapeHtml(out.publicPostId)}</a></p>`
-    : '';
+  const postUrl = out.publicPostUrl
+    ? `<p>Lien post : <a href="${escapeAttr(out.publicPostUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(out.publicPostUrl)}</a></p>`
+    : (out.publicPostId && !out.publicPostId.startsWith('v_pub_url')
+        ? `<p>Lien post : <a href="https://www.tiktok.com/video/${escapeAttr(out.publicPostId)}" target="_blank" rel="noopener noreferrer">tiktok.com/video/${escapeHtml(out.publicPostId)}</a></p>`
+        : '');
   const failBlock = out.failReason
     ? `<p class="muted small">Raison : <code>${escapeHtml(out.failReason)}</code></p>`
-    : '';
-  const inboxGuide = out.status === 'inbox_delivered'
-    ? inboxLocationGuideHtml({ fellBack: out.fellBackToInbox })
     : '';
   els.ttResultBody.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -2674,15 +2660,320 @@ function renderTikTokResult(out: PostTikTokVideoOutput) {
     </div>
     ${postUrl}
     ${failBlock}
-    ${inboxGuide}
   `;
   els.ttResult.classList.remove('hidden');
 }
 
+async function tiktokSuggestIdea() {
+  clearError();
+  const original = els.ttSuggestBtn.textContent;
+  els.ttSuggestBtn.disabled = true;
+  els.ttSuggestBtn.textContent = '⏳ Génération…';
+  els.ttSuggestedIdeaCard.classList.add('hidden');
+
+  try {
+    const businessType = BUSINESS_TYPES[Math.floor(Math.random() * BUSINESS_TYPES.length)]!;
+    
+    const business = await runSkill<{ businessType: string; languageName: string }, Business>(
+      'create_business_idea',
+      { businessType, languageName: 'français' }
+    );
+
+    const captionRes = await runSkill<
+      {
+        business: Business;
+        videoScript?: string;
+        languageName: string;
+        maxHashtags: number;
+      },
+      {
+        caption: string;
+        captionBody: string;
+        hashtags: string[];
+        rationale: string;
+      }
+    >('generate_tiktok_caption', {
+      business,
+      languageName: 'français',
+      maxHashtags: 5
+    });
+
+    els.ttSuggestedBizName.textContent = business.name;
+    els.ttSuggestedBizType.textContent = business.type;
+    els.ttSuggestedBizPitch.textContent = business.pitch;
+    els.ttSuggestedIdeaCard.classList.remove('hidden');
+
+    els.ttCaption.value = captionRes.caption;
+  } catch (e) {
+    showError((e as Error).message);
+  } finally {
+    els.ttSuggestBtn.disabled = false;
+    els.ttSuggestBtn.textContent = original;
+  }
+}
+
+els.ttSuggestBtn.addEventListener('click', tiktokSuggestIdea);
 els.ttLinkBtn.addEventListener('click', tiktokLogin);
 els.ttUnlinkBtn.addEventListener('click', tiktokLogout);
 els.ttPostBtn.addEventListener('click', tiktokPost);
 refreshTikTokAuthStatus();
+
+// ---------- Instagram ----------
+
+let instagramSource: 'veo' | 'file' = 'veo';
+
+interface PostInstagramVideoOutput {
+  publishId: string;
+  status: 'published' | 'failed' | 'pending';
+  failReason?: string;
+  publicPostUrl?: string;
+  videoSizeBytes: number;
+}
+
+async function refreshInstaAuthStatus() {
+  try {
+    const status = await apiGet<TikTokStatusResp>('/api/auth/insta/status');
+    if (status.linked) {
+      els.igAuthStatus.innerHTML = `<span class="x-linked-badge" style="background:rgba(43,212,160,0.15)">linked</span> Connecté en tant que <strong>${escapeHtml(status.displayName ?? status.openId ?? '?')}</strong>`;
+      els.igLinkBtn.classList.add('hidden');
+      els.igUnlinkBtn.classList.remove('hidden');
+      els.igPostBtn.disabled = false;
+    } else {
+      els.igAuthStatus.innerHTML = `<span class="muted">Aucun compte Instagram linké.</span>`;
+      els.igLinkBtn.classList.remove('hidden');
+      els.igUnlinkBtn.classList.add('hidden');
+      els.igPostBtn.disabled = true;
+    }
+  } catch (e) {
+    els.igAuthStatus.innerHTML = `<span class="muted">Statut Instagram : erreur (${escapeHtml((e as Error).message)})</span>`;
+  }
+}
+
+function instaLogin() {
+  const w = window.open('/api/auth/insta/login', 'insta-oauth', 'width=720,height=720');
+  if (!w) {
+    window.location.href = '/api/auth/insta/login';
+    return;
+  }
+  window.addEventListener('message', function once(ev) {
+    if (ev.data?.type === 'insta_linked') {
+      window.removeEventListener('message', once);
+      refreshInstaAuthStatus();
+    }
+  });
+  let polls = 0;
+  const poller = window.setInterval(async () => {
+    polls++;
+    if (polls > 20) { clearInterval(poller); return; }
+    const s = await apiGet<TikTokStatusResp>('/api/auth/insta/status').catch(() => null);
+    if (s?.linked) {
+      clearInterval(poller);
+      refreshInstaAuthStatus();
+    }
+  }, 1500);
+}
+
+async function instaLogout() {
+  try {
+    await apiPost('/api/auth/insta/logout', {});
+    refreshInstaAuthStatus();
+  } catch (e) {
+    showError((e as Error).message);
+  }
+}
+
+function setInstagramSource(src: 'veo' | 'file') {
+  instagramSource = src;
+  const veoActive = src === 'veo';
+  els.igSourceVeoPanel.classList.toggle('hidden', !veoActive);
+  els.igSourceFilePanel.classList.toggle('hidden', veoActive);
+  els.igSourceVeoBtn.classList.toggle('ig-source-active', veoActive);
+  els.igSourceFileBtn.classList.toggle('ig-source-active', !veoActive);
+}
+
+async function instagramPost() {
+  clearError();
+  const caption = els.igCaption.value.trim() || undefined;
+
+  if (instagramSource === 'file') {
+    const file = els.igFileInput.files?.[0];
+    if (!file) {
+      showError("Sélectionne un fichier vidéo à uploader.");
+      return;
+    }
+    if (file.size > 64 * 1024 * 1024) {
+      showError(`Fichier trop gros (${(file.size / 1_000_000).toFixed(1)} MB). Cap Instagram = 64 MB.`);
+      return;
+    }
+    await instaPostFromFile(file, caption);
+  } else {
+    const videoUri = els.igVideoUri.value.trim();
+    if (!videoUri) {
+      showError("Aucun videoUri à poster. Génère une vidéo Veo, ou bascule sur 'Upload fichier'.");
+      return;
+    }
+    await instaPostFromVeoUri(videoUri, caption);
+  }
+}
+
+async function instaPostFromVeoUri(videoUri: string, caption?: string) {
+  els.igPostBtn.disabled = true;
+  const original = els.igPostBtn.textContent;
+  els.igPostBtn.textContent = '⏳ Upload…';
+  els.igStatus.classList.remove('hidden');
+  els.igResult.classList.add('hidden');
+  els.igStatusText.textContent = 'Upload de la vidéo Veo vers Instagram (download + PUT + poll)…';
+  try {
+    const out = await runSkill<
+      {
+        videoUri: string;
+        caption?: string;
+      },
+      PostInstagramVideoOutput
+    >('post_instagram_video', {
+      videoUri,
+      caption,
+    });
+    renderInstaResult(out);
+  } catch (e) {
+    showError(`Instagram post failed: ${(e as Error).message}`);
+  } finally {
+    els.igStatus.classList.add('hidden');
+    els.igPostBtn.disabled = false;
+    els.igPostBtn.textContent = original;
+  }
+}
+
+async function instaPostFromFile(file: File, caption?: string) {
+  els.igPostBtn.disabled = true;
+  const original = els.igPostBtn.textContent;
+  els.igPostBtn.textContent = '⏳ Upload fichier…';
+  els.igStatus.classList.remove('hidden');
+  els.igResult.classList.add('hidden');
+  els.igStatusText.textContent = `Lecture + envoi de ${escapeHtml(file.name)} vers Instagram via Zernio…`;
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': file.type || 'video/mp4',
+    };
+    if (caption) {
+      headers['x-insta-caption'] = btoa(unescape(encodeURIComponent(caption)));
+    }
+    const res = await fetch('/api/insta/upload-and-post', {
+      method: 'POST',
+      headers,
+      body: file,
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.error || `HTTP ${res.status}`);
+    }
+    const out = (await res.json()) as PostInstagramVideoOutput;
+    renderInstaResult(out);
+  } catch (e) {
+    showError(`Instagram post from file failed: ${(e as Error).message}`);
+  } finally {
+    els.igStatus.classList.add('hidden');
+    els.igPostBtn.disabled = false;
+    els.igPostBtn.textContent = original;
+  }
+}
+
+function renderInstaResult(out: PostInstagramVideoOutput) {
+  const statusBadge =
+    out.status === 'published'
+      ? '<span class="x-linked-badge" style="background:rgba(43,212,160,0.15)">✓ Publié avec succès !</span>'
+      : out.status === 'pending'
+        ? '<span class="x-linked-badge" style="background:rgba(255,200,0,0.15)">⏳ Traitement en cours sur Instagram...</span>'
+        : '<span class="x-linked-badge" style="background:rgba(255,80,80,0.15)">✗ Échec de la publication</span>';
+  const sizeStr = `${(out.videoSizeBytes / 1_000_000).toFixed(2)} MB`;
+  const postUrl = out.publicPostUrl
+    ? `<p>Lien post : <a href="${escapeAttr(out.publicPostUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(out.publicPostUrl)}</a></p>`
+    : '';
+  const failBlock = out.failReason
+    ? `<p class="muted small">Raison : <code>${escapeHtml(out.failReason)}</code></p>`
+    : '';
+  els.igResultBody.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      ${statusBadge}
+      <span class="muted small">publishId : <code>${escapeHtml(out.publishId)}</code></span>
+      <span class="muted small">taille : ${sizeStr}</span>
+    </div>
+    ${postUrl}
+    ${failBlock}
+  `;
+  els.igResult.classList.remove('hidden');
+}
+
+async function instagramSuggestIdea() {
+  clearError();
+  const original = els.igSuggestBtn.textContent;
+  els.igSuggestBtn.disabled = true;
+  els.igSuggestBtn.textContent = '⏳ Génération…';
+  els.igSuggestedIdeaCard.classList.add('hidden');
+
+  try {
+    const businessType = BUSINESS_TYPES[Math.floor(Math.random() * BUSINESS_TYPES.length)]!;
+    
+    const business = await runSkill<{ businessType: string; languageName: string }, Business>(
+      'create_business_idea',
+      { businessType, languageName: 'français' }
+    );
+
+    const captionRes = await runSkill<
+      {
+        business: Business;
+        videoScript?: string;
+        languageName: string;
+        maxHashtags: number;
+      },
+      {
+        caption: string;
+        captionBody: string;
+        hashtags: string[];
+        rationale: string;
+      }
+    >('generate_instagram_caption', {
+      business,
+      languageName: 'français',
+      maxHashtags: 8
+    });
+
+    els.igSuggestedBizName.textContent = business.name;
+    els.igSuggestedBizType.textContent = business.type;
+    els.igSuggestedBizPitch.textContent = business.pitch;
+    els.igSuggestedIdeaCard.classList.remove('hidden');
+
+    els.igCaption.value = captionRes.caption;
+  } catch (e) {
+    showError((e as Error).message);
+  } finally {
+    els.igSuggestBtn.disabled = false;
+    els.igSuggestBtn.textContent = original;
+  }
+}
+
+els.igLinkBtn.addEventListener('click', instaLogin);
+els.igUnlinkBtn.addEventListener('click', instaLogout);
+els.igPostBtn.addEventListener('click', instagramPost);
+els.igSuggestBtn.addEventListener('click', instagramSuggestIdea);
+els.igSourceVeoBtn.addEventListener('click', () => setInstagramSource('veo'));
+els.igSourceFileBtn.addEventListener('click', () => setInstagramSource('file'));
+
+els.igFileInput.addEventListener('change', () => {
+  const file = els.igFileInput.files?.[0];
+  if (!file) {
+    els.igFileInfo.classList.add('hidden');
+    return;
+  }
+  const sizeMb = (file.size / 1_000_000).toFixed(2);
+  const tooBig = file.size > 64 * 1024 * 1024;
+  els.igFileInfo.innerHTML = tooBig
+    ? `<span style="color:var(--danger)">⚠️ ${escapeHtml(file.name)} — ${sizeMb} MB (dépasse le cap 64 MB)</span>`
+    : `✓ ${escapeHtml(file.name)} · ${sizeMb} MB · ${escapeHtml(file.type || 'video/mp4')}`;
+  els.igFileInfo.classList.remove('hidden');
+});
+
+refreshInstaAuthStatus();
 
 // ───────────── Business URL + X DM daily limit (sidebar) ─────────────
 
@@ -2876,13 +3167,13 @@ els.ugcPostTikTokBtn.addEventListener('click', async () => {
     // Direct post with auto-generated caption (sandbox forces SELF_ONLY).
     const caption = lastTikTokCaption?.caption ?? els.ttCaption.value.trim() ?? undefined;
     const out = await runSkill<
-      { videoUri: string; caption?: string; mode: 'direct'; privacyLevel: 'SELF_ONLY' },
+      { videoUri: string; caption?: string; mode: 'direct'; privacyLevel: 'PUBLIC_TO_EVERYONE' },
       PostTikTokVideoOutput
     >('post_tiktok_video', {
       videoUri: lastGeneratedVeoUri,
       caption,
       mode: 'direct',
-      privacyLevel: 'SELF_ONLY',
+      privacyLevel: 'PUBLIC_TO_EVERYONE',
     });
     const statusBadge =
       out.status === 'published' ? '✓ publié direct'
@@ -2893,11 +3184,13 @@ els.ugcPostTikTokBtn.addEventListener('click', async () => {
       : out.status === 'pending' ? '⏳ traitement TikTok en cours'
       : '✗ échec';
     const fallbackHint = out.status === 'inbox_delivered'
-      ? inboxLocationGuideHtml({ fellBack: out.fellBackToInbox })
+      ? '<p class="muted small" style="margin-top:6px">📥 La vidéo a été envoyée dans la boîte de réception (Brouillon) de ton application TikTok.</p>'
       : '';
-    const linkBlock = out.publicPostId
-      ? ` · <a href="https://www.tiktok.com/video/${escapeAttr(out.publicPostId)}" target="_blank" rel="noopener noreferrer">voir sur TikTok ↗</a>`
-      : '';
+    const linkBlock = out.publicPostUrl
+      ? ` · <a href="${escapeAttr(out.publicPostUrl)}" target="_blank" rel="noopener noreferrer">voir sur TikTok ↗</a>`
+      : (out.publicPostId && !out.publicPostId.startsWith('v_pub_url')
+          ? ` · <a href="https://www.tiktok.com/video/${escapeAttr(out.publicPostId)}" target="_blank" rel="noopener noreferrer">voir sur TikTok ↗</a>`
+          : '');
     const captionPreview = caption
       ? `<details style="margin-top:6px"><summary class="muted small">📝 caption postée</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0">${escapeHtml(caption)}</pre></details>`
       : '';

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { BaseSkill, SkillContext } from '../BaseSkill.js';
 import { proxyDownload } from '../runtime/veo.js';
-import { postVideo, type PostMode } from '../runtime/tiktok-api.js';
+import { postVideo } from '../runtime/zernio-api.js';
+type PostMode = 'inbox' | 'direct';
 
 // ----- Schemas -----
 export const PostTikTokVideoInputSchema = z.object({
@@ -28,9 +29,9 @@ export const PostTikTokVideoInputSchema = z.object({
     ),
   privacyLevel: z
     .enum(['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'SELF_ONLY'])
-    .default('SELF_ONLY')
+    .default('PUBLIC_TO_EVERYONE')
     .describe(
-      "Niveau de privacy pour le post direct uniquement. Pour les sandbox accounts, X impose SELF_ONLY.",
+      "Niveau de privacy pour le post direct uniquement.",
     ),
 });
 export type PostTikTokVideoInput = z.infer<typeof PostTikTokVideoInputSchema>;
@@ -44,6 +45,7 @@ export const PostTikTokVideoOutputSchema = z.object({
     ),
   failReason: z.string().optional(),
   publicPostId: z.string().optional().describe('Si publié direct, ID public du post TikTok.'),
+  publicPostUrl: z.string().optional().describe('Lien direct ou URL du post TikTok.'),
   videoSizeBytes: z.number().describe('Taille du fichier vidéo uploadé.'),
   fellBackToInbox: z
     .boolean()
@@ -113,6 +115,7 @@ export class PostTikTokVideoSkill
       status,
       failReason: finalStatus.failReason,
       publicPostId: finalStatus.publicalyAvailablePostId,
+      publicPostUrl: finalStatus.publicPostUrl,
       videoSizeBytes,
       fellBackToInbox,
       fallbackReason,

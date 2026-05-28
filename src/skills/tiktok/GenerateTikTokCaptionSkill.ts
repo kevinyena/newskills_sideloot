@@ -36,11 +36,11 @@ export const GeneratedTikTokCaptionSchema = z.object({
     .describe(
       "Caption + hashtags prêts à coller. Hashtags fusionnés à la fin. Max 2200 chars (limite TikTok).",
     ),
-  captionBody: z.string().describe("Le texte sans les hashtags."),
+  captionBody: z.string().describe("Le texte sans les hashtags. Strictement maximum 12 mots, très engageant."),
   hashtags: z.array(z.string()).describe("Liste des hashtags (sans le #)."),
   rationale: z
     .string()
-    .describe("1-2 phrases : pourquoi cette caption + ce mix de hashtags marche pour ce business."),
+    .describe("1-2 phrases : pourquoi cette caption de maximum 12 mots + ce mix de hashtags marche pour ce business."),
 });
 export type GeneratedTikTokCaption = z.infer<typeof GeneratedTikTokCaptionSchema>;
 
@@ -49,11 +49,12 @@ const PROMPT = `# ROLE
 You write TikTok captions that get scroll-stoppers to STAY. You know the algorithm: first 2 seconds matter, captions are read AFTER the video hooks them, hashtags balance broad reach with niche relevance.
 
 # HARD RULES
+- Caption body MUST be maximum 12 words (strict limit). Exclude hashtags from this count.
+- Caption body MUST always engage the reader (use a hook, question, curiosity gap, or call to action).
 - NEVER use em dash (—) or en dash (–). Use comma, period, or space.
 - NEVER use generic AI-flavored phrases: "Get ready to discover", "Unlock the power of", "Join us as we explore", "Are you tired of?", "Look no further".
 - NEVER write the brand name in ALL CAPS in the caption body (looks like 2010 SEO spam).
 - NEVER stuff 15+ hashtags. {{maxHashtags}} is the cap.
-- Caption body MUST be max 150 characters BEFORE the hashtags. Concise wins on TikTok.
 - One emoji max in the body (or zero). TikTok caption emoji-spam looks dated.
 
 # WHAT WORKS ON TIKTOK
