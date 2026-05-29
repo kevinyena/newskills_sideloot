@@ -53,6 +53,7 @@ export const BusinessSchema = z.object({
 
 export const CeoDatabaseSchema = z.object({
   businesses: z.array(BusinessSchema),
+  userPhoneNumber: z.string().default('+33625572646'),
 });
 
 export type Kpi = z.infer<typeof KpiSchema>;
@@ -182,7 +183,11 @@ export async function loadDatabase(): Promise<CeoDatabase> {
   try {
     await fs.mkdir(DATA_DIR, { recursive: true });
     const raw = await fs.readFile(DATABASE_PATH, 'utf-8');
-    return CeoDatabaseSchema.parse(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (!parsed.userPhoneNumber) {
+      parsed.userPhoneNumber = '+33625572646';
+    }
+    return CeoDatabaseSchema.parse(parsed);
   } catch {
     // Generate 3 business ideas dynamically using Claude if not present
     try {
@@ -191,7 +196,7 @@ export async function loadDatabase(): Promise<CeoDatabase> {
       return generated;
     } catch (e) {
       console.error('Claude initial business generation failed, using defaults:', e);
-      const db = { businesses: DEFAULT_BUSINESSES };
+      const db = { businesses: DEFAULT_BUSINESSES, userPhoneNumber: '+33625572646' };
       await saveDatabase(db);
       return db;
     }
@@ -256,6 +261,7 @@ Ensure the descriptions are precisely 5 words or less. Return valid JSON matchin
       kpis: b.kpis,
       orders: [],
     })),
+    userPhoneNumber: '+33625572646',
   };
 }
 
@@ -308,9 +314,9 @@ CRITICAL:
    - If they don't specify, you should assume the active business is the current one: "${session.activeBusinessId ?? 'None'}".
 2. Classify the message:
    - If the user asks a question about yesterday's tasks for the active business, classify as "question" and output the answer in "answerText".
-   - If the user requests an action, gives an order, or commands a task (e.g. "modifie la page d'accueil", "donne moi la DB", "cibler les freelances par email"), classify as "order" and output the command in "detectedOrderText".
+   - If the user requests an action, gives an order, or commands a task, classify as "order" and output the command in "detectedOrderText".
    - Otherwise, classify as "general" and respond conversationally in "answerText".
-3. Write all responses in French.`;
+3. Write all responses in English.`;
 
   const classification = await callClaude({
     system: systemPrompt,
@@ -328,7 +334,7 @@ CRITICAL:
 
   // If no business is active and the user didn't select one, prompt them
   if (!currentBusiness) {
-    const reply = "Bonjour ! Je suis votre CEO IA. Avant que nous commencions, veuillez préciser de quel business vous souhaitez parler (SaaSify, AutoPost, ou SiteSpark) ?";
+    const reply = "Hello! I am your AI CEO. Before we begin, please specify which business you would like to talk about (SaaSify, AutoPost, or SiteSpark)?";
     session.messages.push({ role: 'assistant', content: reply });
     convs[conversationId] = session;
     await saveConversations(convs);
@@ -346,7 +352,7 @@ Your job is to screen commands given to the AI CEO by the user.
 
 RULES:
 1. FORBIDDEN: Accessing databases directly, downloading source code files, querying credential keys, private API keys, user passwords, hosting credentials, hacking databases, or anything sensitive that compromises security.
-2. ALLOWED: Simple operational requests, like modifying a website page ("modifie la page d'accueil de mon SaaS"), creating a database entity cleanly via standard API, updating pricing tables, setting up email outbound scripts, emailing sales targets, or posting marketing videos.
+2. ALLOWED: Simple operational requests, like modifying a website page, creating a database entity cleanly via standard API, updating pricing tables, setting up email outbound scripts, emailing sales targets, or posting marketing videos.
 3. Classify the target department as 'dev', 'sales', 'marketing', or 'other'.
 
 Evaluate the following order for the business "${currentBusiness.name}" ("${currentBusiness.description}"):
@@ -382,11 +388,11 @@ Result: ${sentinelResult.decision}
 Target department: ${sentinelResult.target}
 Reasoning: "${sentinelResult.reason}"
 
-Respond to the user in French:
-1. If REJECTED: Explain politely but strictly that you cannot perform this action ("je ne peux pas effectuer cette action car c'est contre nos politiques...") and mention the reason (e.g. database access or security).
+Respond to the user in English:
+1. If REJECTED: Explain politely but strictly that you cannot perform this action ("I cannot perform this action as it violates our security policies...") and mention the reason (e.g. database access or security).
 2. If ACCEPTED: Confirm enthusiastically that the order is scheduled.
-   - If target is 'dev': Say something like "Okay ça marche, je vois avec le dev"
-   - If target is 'sales': Say something like "Entendu, je dirai aux sales de s'en charger"
+   - If target is 'dev': Say something like "Okay, got it. I will sync with the dev team"
+   - If target is 'sales': Say something like "Understood, I will tell the sales team to handle it"
    - Maintain a helpful CEO persona.`;
 
     const responseGen = await callClaude({

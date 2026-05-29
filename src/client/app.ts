@@ -3232,23 +3232,68 @@ async function initWhatsAppCeo() {
   const sendKpisBtn = $('waSendKpisBtn');
   const chatSendBtn = $('waChatSendBtn');
   const chatInput = $<HTMLInputElement>('waChatInput');
+  const phoneInput = $<HTMLInputElement>('waUserPhoneInput');
+  const initiateBtn = $<HTMLButtonElement>('waInitiateBtn');
 
   // Load config on startup
   await fetchWhatsAppConfig();
+
+  // Prefill phone input from config
+  if (phoneInput && whatsappData) {
+    phoneInput.value = whatsappData.userPhoneNumber || '+33625572646';
+  }
+
+  // Update phone number on blur/change
+  if (phoneInput) {
+    phoneInput.addEventListener('change', async () => {
+      try {
+        const val = phoneInput.value.trim();
+        await apiPost<{ ok: boolean; userPhoneNumber: string }>('/api/whatsapp/update-phone', { phoneNumber: val });
+        console.log('[WhatsApp] Phone number updated:', val);
+      } catch (e) {
+        console.error('[WhatsApp] Failed to update phone number:', e);
+      }
+    });
+  }
+
+  // Initiate conversation (Send Welcome template message)
+  if (initiateBtn && phoneInput) {
+    initiateBtn.addEventListener('click', async () => {
+      const statusDiv = $('waKpiStatus');
+      const statusText = $('waKpiStatusText');
+      statusDiv.classList.remove('hidden');
+      statusText.textContent = "Initiating WhatsApp conversation (sending welcome template)...";
+      initiateBtn.disabled = true;
+
+      try {
+        const phoneVal = phoneInput.value.trim();
+        // First save phone number
+        await apiPost('/api/whatsapp/update-phone', { phoneNumber: phoneVal });
+        // Send template
+        const res = await apiPost<{ ok: boolean; conversationId: string }>('/api/whatsapp/initiate', { phoneNumber: phoneVal });
+        statusText.textContent = `✓ Welcome message successfully sent! Conversation thread ID: ${res.conversationId}`;
+        spendCreditsUsd(0.01, 'whatsapp_initiate_conversation');
+      } catch (e) {
+        statusText.textContent = `✗ Failed to initiate: ${(e as Error).message}`;
+      } finally {
+        initiateBtn.disabled = false;
+      }
+    });
+  }
 
   // Setup KPI button
   sendKpisBtn.addEventListener('click', async () => {
     const statusDiv = $('waKpiStatus');
     const statusText = $('waKpiStatusText');
     statusDiv.classList.remove('hidden');
-    statusText.textContent = "Envoi du rapport KPI en cours...";
+    statusText.textContent = "Sending KPI report via WhatsApp...";
 
     try {
       const res = await apiPost<{ ok: boolean; conversationId: string; message: string }>('/api/whatsapp/send-kpis', {});
-      statusText.textContent = `✓ Rapport KPI envoyé avec succès à la conversation ${res.conversationId} !`;
+      statusText.textContent = `✓ KPI report successfully sent to conversation ${res.conversationId}!`;
       spendCreditsUsd(0.05, 'whatsapp_broadcast_kpis');
     } catch (e) {
-      statusText.textContent = `✗ Échec : ${(e as Error).message}`;
+      statusText.textContent = `✗ Failed: ${(e as Error).message}`;
     }
   });
 
@@ -3264,6 +3309,12 @@ async function fetchWhatsAppConfig() {
     const data = await apiGet<any>('/api/whatsapp/config');
     whatsappData = data;
     renderWhatsAppBusinesses();
+    
+    const phoneInput = $<HTMLInputElement>('waUserPhoneInput');
+    if (phoneInput && whatsappData) {
+      phoneInput.value = whatsappData.userPhoneNumber || '+33625572646';
+    }
+
     if (activeBusinessId) {
       showBusinessDetails(activeBusinessId);
     }
@@ -3330,7 +3381,7 @@ function showBusinessDetails(bizId: string) {
   if (!biz.orders || biz.orders.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" class="muted" style="padding: 15px; text-align: center; border-bottom: none;">Aucun ordre reçu pour le moment.</td>
+        <td colspan="5" class="muted" style="padding: 15px; text-align: center; border-bottom: none;">No orders received yet.</td>
       </tr>
     `;
   } else {
@@ -3341,7 +3392,7 @@ function showBusinessDetails(bizId: string) {
       const row = document.createElement('tr');
       row.style.borderBottom = '1px solid var(--border)';
       
-      const badgeText = order.status === 'accepted' ? '✓ Accepté' : '✗ Refusé';
+      const badgeText = order.status === 'accepted' ? '✓ Accepted' : '✗ Rejected';
       row.innerHTML = `
         <td style="padding: 10px; color: var(--muted);">${dateStr}</td>
         <td style="padding: 10px; font-weight: 500;">${escapeHtml(order.text)}</td>
@@ -3365,7 +3416,7 @@ async function sendSimulatedMessage() {
   appendChatMessage('user', text);
 
   // Show typing indicator
-  const typingEl = appendChatMessage('assistant', 'En train d\'écrire...', true);
+  const typingEl = appendChatMessage('assistant', 'Typing...', true);
 
   try {
     const res = await apiPost<{ reply: string; activeBusinessId: string | null; db: any }>('/api/whatsapp/chat-simulator', {
@@ -3385,12 +3436,12 @@ async function sendSimulatedMessage() {
     if (res.activeBusinessId) {
       activeBusinessId = res.activeBusinessId;
       const biz = whatsappData.businesses.find((b: any) => b.id === activeBusinessId);
-      $('waChatActiveBiz').textContent = `Business actif : ${biz ? biz.name : 'Aucun'}`;
+      $('waChatActiveBiz').textContent = `Active Business: ${biz ? biz.name : 'None'}`;
       showBusinessDetails(activeBusinessId);
     }
   } catch (e) {
     typingEl.remove();
-    appendChatMessage('assistant', `⚠️ Erreur : ${(e as Error).message}`);
+    appendChatMessage('assistant', `⚠️ Error: ${(e as Error).message}`);
   }
 }
 

@@ -34,12 +34,14 @@ import {
 } from './skills/runtime/insta-api.js';
 import {
   loadDatabase,
+  saveDatabase,
   processUserMessage,
   loadConversations,
 } from './skills/runtime/CeoAgent.js';
 import {
   broadcastKpis,
   sendWhatsAppMessage,
+  initiateWhatsAppConversation,
 } from './skills/runtime/whatsapp-api.js';
 
 type TikTokPostMode = 'inbox' | 'direct';
@@ -584,6 +586,33 @@ app.get('/api/whatsapp/config', async (_req: Request, res: Response) => {
   try {
     const db = await loadDatabase();
     res.json(db);
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/whatsapp/update-phone', async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber } = req.body as { phoneNumber?: string };
+    if (!phoneNumber) return res.status(400).json({ error: 'Numéro manquant' });
+
+    const db = await loadDatabase();
+    db.userPhoneNumber = phoneNumber;
+    await saveDatabase(db);
+
+    res.json({ ok: true, userPhoneNumber: db.userPhoneNumber });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/whatsapp/initiate', async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber } = req.body as { phoneNumber?: string };
+    if (!phoneNumber) return res.status(400).json({ error: 'Numéro manquant' });
+
+    const conversationId = await initiateWhatsAppConversation(phoneNumber);
+    res.json({ ok: true, conversationId });
   } catch (e) {
     res.status(500).json({ error: (e as Error).message });
   }
