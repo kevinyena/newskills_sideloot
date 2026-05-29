@@ -31,6 +31,7 @@ import { PostTikTokVideoSkill } from './tiktok/PostTikTokVideoSkill.js';
 import { GenerateTikTokCaptionSkill } from './tiktok/GenerateTikTokCaptionSkill.js';
 import { PostInstagramVideoSkill } from './insta/PostInstagramVideoSkill.js';
 import { GenerateInstagramCaptionSkill } from './insta/GenerateInstagramCaptionSkill.js';
+import { WhatsAppExchangeSkill } from './whatsapp/WhatsAppExchangeSkill.js';
 
 export { type BaseSkill, type SkillContext, type SkillType } from './BaseSkill.js';
 export { renderTemplate } from './runtime/render.js';
@@ -55,6 +56,7 @@ export {
   GenerateTikTokCaptionSkill,
   PostInstagramVideoSkill,
   GenerateInstagramCaptionSkill,
+  WhatsAppExchangeSkill,
 };
 
 /** All registered skills. New skills: import + add here. */
@@ -78,6 +80,7 @@ export const ALL_SKILLS: ReadonlyArray<BaseSkill> = [
   new GenerateTikTokCaptionSkill(),
   new PostInstagramVideoSkill(),
   new GenerateInstagramCaptionSkill(),
+  new WhatsAppExchangeSkill(),
 ];
 
 /** Look up a skill by its technical `name`. */
@@ -147,6 +150,7 @@ const CATEGORY_DISPLAY: Record<string, { name: string; icon: string; order: numb
   tiktok: { name: 'TikTok', icon: '🎵', order: 5 },
   x_dm: { name: 'X DM', icon: '𝕏', order: 6 },
   insta: { name: 'Instagram', icon: '📸', order: 7 },
+  whatsapp_ceo: { name: 'WhatsApp CEO', icon: '💬', order: 8 },
 };
 
 function defaultDisplay(category: string, fallbackOrder: number) {

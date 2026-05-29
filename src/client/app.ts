@@ -742,6 +742,7 @@ async function init() {
   ACTIVE_SECTION = SECTIONS[0]!.id;
   renderSidebar();
   selectSection(ACTIVE_SECTION);
+  await initWhatsAppCeo().catch(e => console.error("Error initializing WhatsApp CEO:", e));
 }
 
 function renderSidebar() {
@@ -3221,6 +3222,191 @@ function wireTagAdder(input: HTMLInputElement, button: HTMLButtonElement, listEl
 }
 wireTagAdder(els.xBioKwAdd, els.xBioKwAddBtn, els.xBioKeywords, () => currentXBusiness?.icp.xBioKeywords ?? null);
 wireTagAdder(els.xTopicAdd, els.xTopicAddBtn, els.xTopics, () => currentXBusiness?.icp.xTopics ?? null);
+
+// ---------- WhatsApp CEO Dashboard Controller ----------
+let whatsappData: any = null;
+let activeBusinessId: string | null = null;
+const simulatorConversationId = 'web-chat-simulator-' + Math.random().toString(36).substring(2, 9);
+
+async function initWhatsAppCeo() {
+  const sendKpisBtn = $('waSendKpisBtn');
+  const chatSendBtn = $('waChatSendBtn');
+  const chatInput = $<HTMLInputElement>('waChatInput');
+
+  // Load config on startup
+  await fetchWhatsAppConfig();
+
+  // Setup KPI button
+  sendKpisBtn.addEventListener('click', async () => {
+    const statusDiv = $('waKpiStatus');
+    const statusText = $('waKpiStatusText');
+    statusDiv.classList.remove('hidden');
+    statusText.textContent = "Envoi du rapport KPI en cours...";
+
+    try {
+      const res = await apiPost<{ ok: boolean; conversationId: string; message: string }>('/api/whatsapp/send-kpis', {});
+      statusText.textContent = `✓ Rapport KPI envoyé avec succès à la conversation ${res.conversationId} !`;
+      spendCreditsUsd(0.05, 'whatsapp_broadcast_kpis');
+    } catch (e) {
+      statusText.textContent = `✗ Échec : ${(e as Error).message}`;
+    }
+  });
+
+  // Setup Chat simulator
+  chatSendBtn.addEventListener('click', () => sendSimulatedMessage());
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') sendSimulatedMessage();
+  });
+}
+
+async function fetchWhatsAppConfig() {
+  try {
+    const data = await apiGet<any>('/api/whatsapp/config');
+    whatsappData = data;
+    renderWhatsAppBusinesses();
+    if (activeBusinessId) {
+      showBusinessDetails(activeBusinessId);
+    }
+  } catch (e) {
+    console.error('Failed to load WhatsApp config:', e);
+  }
+}
+
+function renderWhatsAppBusinesses() {
+  const listEl = $('waBizList');
+  listEl.innerHTML = '';
+  if (!whatsappData || !whatsappData.businesses) return;
+
+  for (const b of whatsappData.businesses) {
+    const item = document.createElement('div');
+    item.className = 'whatsapp-biz-item' + (b.id === activeBusinessId ? ' active' : '');
+    item.innerHTML = `
+      <div class="whatsapp-biz-item-name">${escapeHtml(b.name)}</div>
+      <div class="whatsapp-biz-item-desc">${escapeHtml(b.description)}</div>
+    `;
+    item.addEventListener('click', () => {
+      activeBusinessId = b.id;
+      document.querySelectorAll('.whatsapp-biz-item').forEach(el => el.classList.remove('active'));
+      item.classList.add('active');
+      showBusinessDetails(b.id);
+    });
+    listEl.appendChild(item);
+  }
+}
+
+function showBusinessDetails(bizId: string) {
+  const detailsContent = $('waBizDetailsContent');
+  const noBizSelected = $('waNoBizSelected');
+  const biz = whatsappData.businesses.find((b: any) => b.id === bizId);
+  if (!biz) return;
+
+  noBizSelected.classList.add('hidden');
+  detailsContent.classList.remove('hidden');
+
+  $('waBizName').textContent = biz.name;
+  $('waBizDescription').textContent = biz.description;
+
+  // Render tasks
+  const tasksEl = $('waTasksYesterday');
+  tasksEl.innerHTML = '';
+  for (const task of biz.tasksYesterday) {
+    const li = document.createElement('li');
+    li.textContent = task;
+    tasksEl.appendChild(li);
+  }
+
+  // Render KPIs
+  $('kpiUsers').textContent = String(biz.kpis.usersObtained);
+  $('kpiCash').textContent = `$${biz.kpis.cashMade}`;
+  $('kpiChurn').textContent = String(biz.kpis.churn);
+  $('kpiEmails').textContent = String(biz.kpis.emailSent);
+  $('kpiTikTok').textContent = String(biz.kpis.tiktokViews);
+  $('kpiInsta').textContent = String(biz.kpis.instaViews);
+  $('kpiSupport').textContent = String(biz.kpis.supportRequests);
+
+  // Render Orders Table
+  const tbody = $('waOrdersTableBody');
+  tbody.innerHTML = '';
+  if (!biz.orders || biz.orders.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5" class="muted" style="padding: 15px; text-align: center; border-bottom: none;">Aucun ordre reçu pour le moment.</td>
+      </tr>
+    `;
+  } else {
+    // Sort by newest first
+    const sortedOrders = [...biz.orders].sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    for (const order of sortedOrders) {
+      const dateStr = new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const row = document.createElement('tr');
+      row.style.borderBottom = '1px solid var(--border)';
+      
+      const badgeText = order.status === 'accepted' ? '✓ Accepté' : '✗ Refusé';
+      row.innerHTML = `
+        <td style="padding: 10px; color: var(--muted);">${dateStr}</td>
+        <td style="padding: 10px; font-weight: 500;">${escapeHtml(order.text)}</td>
+        <td style="padding: 10px;"><span class="tag" style="text-transform: uppercase;">${escapeHtml(order.target)}</span></td>
+        <td style="padding: 10px;">
+          <span class="badge-status ${order.status}">${badgeText}</span>
+        </td>
+        <td style="padding: 10px; color: var(--muted); font-size: 12px; line-height:1.4;">${escapeHtml(order.reason)}</td>
+      `;
+      tbody.appendChild(row);
+    }
+  }
+}
+
+async function sendSimulatedMessage() {
+  const inputEl = $<HTMLInputElement>('waChatInput');
+  const text = inputEl.value.trim();
+  if (!text) return;
+
+  inputEl.value = '';
+  appendChatMessage('user', text);
+
+  // Show typing indicator
+  const typingEl = appendChatMessage('assistant', 'En train d\'écrire...', true);
+
+  try {
+    const res = await apiPost<{ reply: string; activeBusinessId: string | null; db: any }>('/api/whatsapp/chat-simulator', {
+      message: text,
+      conversationId: simulatorConversationId,
+    });
+
+    typingEl.remove();
+    appendChatMessage('assistant', res.reply);
+
+    spendCreditsUsd(0.03, 'ceo_sentinel_chat');
+
+    // Update config & active business indicator
+    whatsappData = res.db;
+    renderWhatsAppBusinesses();
+
+    if (res.activeBusinessId) {
+      activeBusinessId = res.activeBusinessId;
+      const biz = whatsappData.businesses.find((b: any) => b.id === activeBusinessId);
+      $('waChatActiveBiz').textContent = `Business actif : ${biz ? biz.name : 'Aucun'}`;
+      showBusinessDetails(activeBusinessId);
+    }
+  } catch (e) {
+    typingEl.remove();
+    appendChatMessage('assistant', `⚠️ Erreur : ${(e as Error).message}`);
+  }
+}
+
+function appendChatMessage(role: 'user' | 'assistant', content: string, isTyping = false): HTMLElement {
+  const chatMessages = $('waChatMessages');
+  const bubble = document.createElement('div');
+  bubble.className = `chat-bubble ${role}`;
+  bubble.textContent = content;
+  if (isTyping) {
+    bubble.style.fontStyle = 'italic';
+    bubble.style.color = 'var(--muted)';
+  }
+  chatMessages.appendChild(bubble);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  return bubble;
+}
 
 init()
   .then(() => refreshXAuthStatus())

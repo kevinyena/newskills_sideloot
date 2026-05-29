@@ -32,6 +32,16 @@ import {
   fetchPublishStatus as fetchInstaPublishStatus,
   postVideo as postInstaVideo,
 } from './skills/runtime/insta-api.js';
+import {
+  loadDatabase,
+  processUserMessage,
+  loadConversations,
+} from './skills/runtime/CeoAgent.js';
+import {
+  broadcastKpis,
+  sendWhatsAppMessage,
+} from './skills/runtime/whatsapp-api.js';
+
 type TikTokPostMode = 'inbox' | 'direct';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -564,6 +574,73 @@ app.get('/api/tiktok/publish-status', async (req: Request, res: Response) => {
     if (!publishId) return res.status(400).json({ error: 'publishId manquant' });
     res.json(await fetchTikTokPublishStatus(publishId));
   } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// ---------- WhatsApp CEO IA & Sentinel ----------
+
+app.get('/api/whatsapp/config', async (_req: Request, res: Response) => {
+  try {
+    const db = await loadDatabase();
+    res.json(db);
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/whatsapp/send-kpis', async (_req: Request, res: Response) => {
+  try {
+    const result = await broadcastKpis();
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/whatsapp/chat-simulator', async (req: Request, res: Response) => {
+  try {
+    const { message, conversationId } = req.body as { message?: string; conversationId?: string };
+    if (!message) return res.status(400).json({ error: 'message manquant' });
+    const convId = conversationId || 'web-chat-simulator';
+
+    const result = await processUserMessage(convId, message);
+    const updatedDb = await loadDatabase();
+
+    res.json({
+      reply: result.reply,
+      activeBusinessId: result.activeBusinessId,
+      db: updatedDb,
+    });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/whatsapp/webhook', async (req: Request, res: Response) => {
+  try {
+    console.log('[whatsapp-webhook] Received webhook payload:', JSON.stringify(req.body));
+
+    const { event, data } = req.body as {
+      event: string;
+      data: {
+        messageId: string;
+        conversationId: string;
+        accountId: string;
+        text: string;
+      };
+    };
+
+    if (event !== 'message.received' || !data) {
+      return res.status(200).send('Event non géré');
+    }
+
+    const result = await processUserMessage(data.conversationId, data.text);
+    await sendWhatsAppMessage(data.conversationId, result.reply);
+
+    res.status(200).json({ status: 'ok', replied: true });
+  } catch (e) {
+    console.error('[whatsapp-webhook] Error processing webhook:', e);
     res.status(500).json({ error: (e as Error).message });
   }
 });

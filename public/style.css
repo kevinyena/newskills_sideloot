@@ -848,3 +848,203 @@ textarea:focus { border-color: var(--accent); outline: none; }
 .credits-box input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .credits-box input[type="number"] { -moz-appearance: textfield; }
 .credits-box input:focus { outline: none; border-color: var(--accent); }
+
+/* WhatsApp CEO & Sentinel Styles */
+.whatsapp-dashboard {
+  display: grid;
+  grid-template-columns: 220px 1fr 340px;
+  gap: 20px;
+  min-height: 580px;
+  height: calc(100vh - 210px);
+  margin-top: 10px;
+}
+
+@media (max-width: 1200px) {
+  .whatsapp-dashboard {
+    grid-template-columns: 200px 1fr;
+    height: auto;
+    grid-template-rows: auto auto;
+  }
+  .whatsapp-chat-col {
+    grid-column: span 2;
+  }
+}
+
+.whatsapp-sidebar-col, .whatsapp-details-col, .whatsapp-chat-col {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.whatsapp-biz-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  overflow-y: auto;
+}
+
+.whatsapp-biz-item {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.whatsapp-biz-item:hover {
+  border-color: var(--accent);
+}
+.whatsapp-biz-item.active {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, rgba(124, 92, 255, 0.12), rgba(93, 61, 255, 0.04));
+}
+.whatsapp-biz-item-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text);
+}
+.whatsapp-biz-item-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.whatsapp-details-col {
+  overflow-y: auto;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.kpi-card {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-card span {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.kpi-card strong {
+  font-size: 16px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Chat Simulator */
+.whatsapp-chat-col {
+  padding: 0;
+}
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-2);
+}
+.chat-avatar {
+  font-size: 22px;
+  background: var(--border);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+}
+.chat-title {
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.chat-status-indicator {
+  font-size: 11px;
+  color: var(--success);
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg);
+  min-height: 400px;
+}
+.chat-bubble {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.chat-bubble.assistant {
+  align-self: flex-start;
+  background: var(--panel-2);
+  color: var(--text);
+  border-bottom-left-radius: 2px;
+  border: 1px solid var(--border);
+}
+.chat-bubble.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: white;
+  border-bottom-right-radius: 2px;
+}
+
+.chat-input-bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-2);
+}
+.chat-input-bar input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.chat-input-bar input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.chat-input-bar .btn {
+  padding: 9px 16px;
+}
+
+.badge-status {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  display: inline-block;
+}
+.badge-status.accepted {
+  background: rgba(43, 212, 160, 0.15);
+  color: var(--success);
+}
+.badge-status.rejected {
+  background: rgba(255, 90, 110, 0.15);
+  color: var(--danger);
+}
+

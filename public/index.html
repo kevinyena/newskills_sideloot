@@ -671,6 +671,107 @@
       </div>
     </section>
 
+    <!-- =========== Panel: WhatsApp CEO & Sentinel =========== -->
+    <section class="skill-panel hidden" data-panel="whatsapp_ceo">
+      <div class="x-auth-bar" style="margin-bottom: 20px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span>💬 Numéro WhatsApp CEO IA : </span>
+          <strong style="color: var(--accent); font-size: 15px;">+12074196093</strong>
+          <span class="muted small">(Via Zernio)</span>
+        </div>
+        <button id="waSendKpisBtn" class="btn primary">📊 Envoyer KPIs via WhatsApp</button>
+      </div>
+
+      <div id="waKpiStatus" class="status hidden" style="margin-bottom: 12px; padding: 10px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border);">
+        <div class="spinner"></div>
+        <span id="waKpiStatusText">Envoi du rapport KPI en cours...</span>
+      </div>
+
+      <div class="whatsapp-dashboard">
+        <!-- Sidebar: Choice of Business -->
+        <div class="whatsapp-sidebar-col">
+          <div class="kicker">Choix du Business</div>
+          <div class="whatsapp-biz-list" id="waBizList">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Middle: Business Detail -->
+        <div class="whatsapp-details-col">
+          <div id="waNoBizSelected" class="muted" style="padding: 40px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px;">
+            <span style="font-size: 32px;">💼</span>
+            <span>Sélectionnez un business à gauche pour voir les détails, les tâches d'hier, et les ordres reçus.</span>
+          </div>
+          <div id="waBizDetailsContent" class="hidden">
+            <div class="biz-header-card" style="background: var(--panel-2); padding: 15px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 16px;">
+              <h2 id="waBizName" style="margin: 0; font-size: 20px; font-weight: 700; color: var(--text);"></h2>
+              <div id="waBizDescription" class="muted small" style="margin-top: 4px; font-style: italic;"></div>
+            </div>
+
+            <div class="card-section" style="margin-bottom: 16px;">
+              <div class="kicker">📝 Tâches de la journée précédente</div>
+              <ul id="waTasksYesterday" style="padding-left: 20px; color: var(--text); line-height: 1.6; margin-top: 6px;">
+                <!-- Populated dynamically -->
+              </ul>
+            </div>
+
+            <div class="card-section" style="margin-bottom: 16px;">
+              <div class="kicker">📈 KPIs Métriques</div>
+              <div class="kpi-grid" style="margin-top: 6px;">
+                <div class="kpi-card"><span>Users obtenus</span><strong id="kpiUsers">0</strong></div>
+                <div class="kpi-card"><span>Cash généré</span><strong id="kpiCash">$0</strong></div>
+                <div class="kpi-card"><span>Churn</span><strong id="kpiChurn">0</strong></div>
+                <div class="kpi-card"><span>Emails envoyés</span><strong id="kpiEmails">0</strong></div>
+                <div class="kpi-card"><span>TikTok vues</span><strong id="kpiTikTok">0</strong></div>
+                <div class="kpi-card"><span>Instagram vues</span><strong id="kpiInsta">0</strong></div>
+                <div class="kpi-card"><span>Support reçus</span><strong id="kpiSupport">0</strong></div>
+              </div>
+            </div>
+
+            <div class="card-section">
+              <div class="kicker">🛡️ Ordres & Actions (Sentinel Audit Table)</div>
+              <div class="table-container" style="overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); margin-top: 6px;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.02);">
+                      <th style="padding: 10px; width: 120px;">Date/Heure</th>
+                      <th style="padding: 10px;">Ordre / Action</th>
+                      <th style="padding: 10px; width: 80px;">Cible</th>
+                      <th style="padding: 10px; width: 90px;">Statut</th>
+                      <th style="padding: 10px;">Sentinel Rationale</th>
+                    </tr>
+                  </thead>
+                  <tbody id="waOrdersTableBody">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: WhatsApp Chat Simulator -->
+        <div class="whatsapp-chat-col">
+          <div class="chat-header">
+            <div class="chat-avatar">👔</div>
+            <div>
+              <div class="chat-title">CEO IA & Sentinel Chat</div>
+              <div class="chat-status-indicator" id="waChatActiveBiz">Business actif : Aucun</div>
+            </div>
+          </div>
+
+          <div class="chat-messages" id="waChatMessages">
+            <div class="chat-bubble assistant">Bonjour ! Je suis votre CEO IA. Avant de commencer, veuillez me dire de quel business vous souhaitez parler (SaaSify, AutoPost, ou SiteSpark) ?</div>
+          </div>
+
+          <div class="chat-input-bar">
+            <input type="text" id="waChatInput" placeholder="Posez une question ou donnez un ordre..." />
+            <button id="waChatSendBtn" class="btn primary">Envoyer</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div id="errorBox" class="error hidden"></div>
   </main>
 
