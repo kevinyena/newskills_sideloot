@@ -53,7 +53,7 @@ export const BusinessSchema = z.object({
 
 export const CeoDatabaseSchema = z.object({
   businesses: z.array(BusinessSchema),
-  userPhoneNumber: z.string().default('+33625572646'),
+  userPhoneNumber: z.string().default(''),
 });
 
 export type Kpi = z.infer<typeof KpiSchema>;
@@ -184,8 +184,8 @@ export async function loadDatabase(): Promise<CeoDatabase> {
     await fs.mkdir(DATA_DIR, { recursive: true });
     const raw = await fs.readFile(DATABASE_PATH, 'utf-8');
     const parsed = JSON.parse(raw);
-    if (!parsed.userPhoneNumber) {
-      parsed.userPhoneNumber = '+33625572646';
+    if (parsed.userPhoneNumber === undefined) {
+      parsed.userPhoneNumber = '';
     }
     return CeoDatabaseSchema.parse(parsed);
   } catch {
@@ -196,7 +196,7 @@ export async function loadDatabase(): Promise<CeoDatabase> {
       return generated;
     } catch (e) {
       console.error('Claude initial business generation failed, using defaults:', e);
-      const db = { businesses: DEFAULT_BUSINESSES, userPhoneNumber: '+33625572646' };
+      const db = { businesses: DEFAULT_BUSINESSES, userPhoneNumber: '' };
       await saveDatabase(db);
       return db;
     }
@@ -261,7 +261,7 @@ Ensure the descriptions are precisely 5 words or less. Return valid JSON matchin
       kpis: b.kpis,
       orders: [],
     })),
-    userPhoneNumber: '+33625572646',
+    userPhoneNumber: '',
   };
 }
 

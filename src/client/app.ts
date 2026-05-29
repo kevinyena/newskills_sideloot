@@ -3240,7 +3240,7 @@ async function initWhatsAppCeo() {
 
   // Prefill phone input from config
   if (phoneInput && whatsappData) {
-    phoneInput.value = whatsappData.userPhoneNumber || '+33625572646';
+    phoneInput.value = whatsappData.userPhoneNumber || '';
   }
 
   // Update phone number on blur/change
@@ -3312,7 +3312,7 @@ async function fetchWhatsAppConfig() {
     
     const phoneInput = $<HTMLInputElement>('waUserPhoneInput');
     if (phoneInput && whatsappData) {
-      phoneInput.value = whatsappData.userPhoneNumber || '+33625572646';
+      phoneInput.value = whatsappData.userPhoneNumber || '';
     }
 
     if (activeBusinessId) {
