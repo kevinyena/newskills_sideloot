@@ -650,22 +650,39 @@ app.post('/api/whatsapp/webhook', async (req: Request, res: Response) => {
   try {
     console.log('[whatsapp-webhook] Received webhook payload:', JSON.stringify(req.body));
 
-    const { event, data } = req.body as {
-      event: string;
-      data: {
-        messageId: string;
-        conversationId: string;
-        accountId: string;
-        text: string;
+    const body = req.body as {
+      event?: string;
+      data?: {
+        messageId?: string;
+        conversationId?: string;
+        accountId?: string;
+        text?: string;
+        message?: {
+          id?: string;
+          text?: string;
+        };
+        thread?: {
+          id?: string;
+        };
       };
     };
 
-    if (event !== 'message.received' || !data) {
+    if (body.event !== 'message.received' || !body.data) {
       return res.status(200).send('Event non géré');
     }
 
-    const result = await processUserMessage(data.conversationId, data.text);
-    await sendWhatsAppMessage(data.conversationId, result.reply);
+    const data = body.data;
+    const conversationId = data.conversationId || (data.thread && data.thread.id);
+    const text = data.text || (data.message && data.message.text);
+
+    if (!conversationId || !text) {
+      console.warn('[whatsapp-webhook] Webhook received message but could not find conversationId or text in payload:', JSON.stringify(body));
+      return res.status(400).send('Missing conversationId or text in webhook payload');
+    }
+
+    console.log(`[whatsapp-webhook] Processing message from conversation ${conversationId}: "${text}"`);
+    const result = await processUserMessage(conversationId, text);
+    await sendWhatsAppMessage(conversationId, result.reply);
 
     res.status(200).json({ status: 'ok', replied: true });
   } catch (e) {
