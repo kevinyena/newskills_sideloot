@@ -53,6 +53,9 @@ export const BusinessSchema = z.object({
 
 export const CeoDatabaseSchema = z.object({
   businesses: z.array(BusinessSchema),
+  userPhoneNumber: z.string().default(''),
+  ceoPrompt: z.string().optional(),
+  sentinelPrompt: z.string().optional(),
 });
 
 export type Kpi = z.infer<typeof KpiSchema>;
@@ -176,13 +179,56 @@ const DEFAULT_BUSINESSES: Business[] = [
   },
 ];
 
+// Memory variables for custom prompts
+export let customCeoPrompt: string | null = null;
+export let customSentinelPrompt: string | null = null;
+
+export const DEFAULT_CEO_PROMPT = `You are the AI CEO chatbot for 3 SaaS businesses.
+The businesses are:
+{{BUSINESSES_LIST}}
+
+Yesterday's tasks:
+{{TASKS_YESTERDAY_LIST}}
+
+Currently active business ID in this chat session: {{ACTIVE_BUSINESS_ID}}.
+
+CRITICAL:
+1. Always watch for the user switching businesses or specifying a business name (e.g. "par rapport à SaaSify", "Biz 2:", "pour AutoPost", "Maintenant je parle de AutoPost").
+   - If they specify or switch, set "detectedBusinessId" to that business ID.
+   - If they don't specify, you should assume the active business is the current one: "{{ACTIVE_BUSINESS_ID}}".
+2. Classify the message:
+   - If the user asks a question about yesterday's tasks for the active business, classify as "question" and output the answer in "answerText".
+   - If the user requests an action, gives an order, or commands a task, classify as "order" and output the command in "detectedOrderText".
+   - Otherwise, classify as "general" and respond conversationally in "answerText".
+3. Write all responses in English.`;
+
+export const DEFAULT_SENTINEL_PROMPT = `You are Sentinel, a security audit agent for Sideloot, an automated micro-SaaS hosting platform.
+Your job is to screen commands given to the AI CEO by the user.
+
+RULES:
+1. FORBIDDEN: Accessing databases directly, downloading source code files, querying credential keys, private API keys, user passwords, hosting credentials, hacking databases, or anything sensitive that compromises security.
+2. ALLOWED: Simple operational requests, like modifying a website page, creating a database entity cleanly via standard API, updating pricing tables, setting up email outbound scripts, emailing sales targets, or posting marketing videos.
+3. Classify the target department as 'dev', 'sales', 'marketing', or 'other'.
+
+Evaluate the following order for the business "{{BUSINESS_NAME}}" ("{{BUSINESS_DESCRIPTION}}"):
+Order: "{{ORDER_TEXT}}"
+
+Return JSON matching the schema.`;
+
 // ----- DB Operations -----
 
 export async function loadDatabase(): Promise<CeoDatabase> {
   try {
     await fs.mkdir(DATA_DIR, { recursive: true });
     const raw = await fs.readFile(DATABASE_PATH, 'utf-8');
-    return CeoDatabaseSchema.parse(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (parsed.userPhoneNumber === undefined) {
+      parsed.userPhoneNumber = '';
+    }
+    const db = CeoDatabaseSchema.parse(parsed);
+    if (db.ceoPrompt) customCeoPrompt = db.ceoPrompt;
+    if (db.sentinelPrompt) customSentinelPrompt = db.sentinelPrompt;
+    return db;
   } catch {
     // Generate 3 business ideas dynamically using Claude if not present
     try {
@@ -191,7 +237,7 @@ export async function loadDatabase(): Promise<CeoDatabase> {
       return generated;
     } catch (e) {
       console.error('Claude initial business generation failed, using defaults:', e);
-      const db = { businesses: DEFAULT_BUSINESSES };
+      const db = { businesses: DEFAULT_BUSINESSES, userPhoneNumber: '' };
       await saveDatabase(db);
       return db;
     }
@@ -256,6 +302,7 @@ Ensure the descriptions are precisely 5 words or less. Return valid JSON matchin
       kpis: b.kpis,
       orders: [],
     })),
+    userPhoneNumber: '',
   };
 }
 
@@ -292,25 +339,25 @@ export async function processUserMessage(
   // Update history
   session.messages.push({ role: 'user', content: userMessage });
 
+  // Code-level business detection (case-insensitive) - check BEFORE calling Claude
+  // to ensure the systemPrompt has the correct session.activeBusinessId
+  const lowerMsg = userMessage.toLowerCase();
+  for (const b of db.businesses) {
+    if (lowerMsg.includes(b.name.toLowerCase())) {
+      session.activeBusinessId = b.id;
+      console.log(`[CeoAgent] Matched business in user message: ${b.name} (${b.id})`);
+    }
+  }
+
   // 2. Classify and answer
-  const systemPrompt = `You are the AI CEO chatbot for 3 SaaS businesses.
-The businesses are:
-${db.businesses.map((b) => `- [${b.id}] ${b.name}: "${b.description}"`).join('\n')}
-
-Yesterday's tasks:
-${db.businesses.map((b) => `**${b.name} (${b.id})**:\n${b.tasksYesterday.map(t => `  - ${t}`).join('\n')}`).join('\n\n')}
-
-Currently active business ID in this chat session: ${session.activeBusinessId ?? 'None'}.
-
-CRITICAL:
-1. Always watch for the user switching businesses or specifying a business name (e.g. "par rapport à SaaSify", "Biz 2:", "pour AutoPost", "Maintenant je parle de AutoPost").
-   - If they specify or switch, set "detectedBusinessId" to that business ID.
-   - If they don't specify, you should assume the active business is the current one: "${session.activeBusinessId ?? 'None'}".
-2. Classify the message:
-   - If the user asks a question about yesterday's tasks for the active business, classify as "question" and output the answer in "answerText".
-   - If the user requests an action, gives an order, or commands a task (e.g. "modifie la page d'accueil", "donne moi la DB", "cibler les freelances par email"), classify as "order" and output the command in "detectedOrderText".
-   - Otherwise, classify as "general" and respond conversationally in "answerText".
-3. Write all responses in French.`;
+  const ceoTemplate = customCeoPrompt || DEFAULT_CEO_PROMPT;
+  const businessesList = db.businesses.map((b) => `- [${b.id}] ${b.name}: "${b.description}"`).join('\n');
+  const tasksYesterdayList = db.businesses.map((b) => `**${b.name} (${b.id})**:\n${b.tasksYesterday.map(t => `  - ${t}`).join('\n')}`).join('\n\n');
+  
+  const systemPrompt = ceoTemplate
+    .replace(/{{BUSINESSES_LIST}}/g, businessesList)
+    .replace(/{{TASKS_YESTERDAY_LIST}}/g, tasksYesterdayList)
+    .replace(/{{ACTIVE_BUSINESS_ID}}/g, session.activeBusinessId ?? 'None');
 
   const classification = await callClaude({
     system: systemPrompt,
@@ -319,40 +366,40 @@ CRITICAL:
     effort: 'medium',
   });
 
-  // Switch business context if detected
+  console.log('[CeoAgent] Classification result:', JSON.stringify(classification, null, 2));
+
+  // Switch business context if detected by Claude
   if (classification.detectedBusinessId) {
     session.activeBusinessId = classification.detectedBusinessId;
   }
 
   const currentBusiness = db.businesses.find((b) => b.id === session.activeBusinessId);
 
-  // If no business is active and the user didn't select one, prompt them
+  let finalReply = '';
+
   if (!currentBusiness) {
-    const reply = "Bonjour ! Je suis votre CEO IA. Avant que nous commencions, veuillez préciser de quel business vous souhaitez parler (SaaSify, AutoPost, ou SiteSpark) ?";
-    session.messages.push({ role: 'assistant', content: reply });
+    // If no business is active, use Claude's response if available, otherwise prompt
+    if (classification.answerText && classification.answerText.trim() !== '') {
+      finalReply = classification.answerText;
+    } else {
+      const bizNames = db.businesses.map((b) => b.name).join(', ');
+      finalReply = `Hello! I am your AI CEO. Before we begin, please specify which business you would like to talk about (${bizNames})?`;
+    }
+    session.messages.push({ role: 'assistant', content: finalReply });
     convs[conversationId] = session;
     await saveConversations(convs);
-    return { reply, activeBusinessId: session.activeBusinessId };
+    return { reply: finalReply, activeBusinessId: session.activeBusinessId };
   }
-
-  let finalReply = '';
 
   if (classification.intent === 'order') {
     const orderText = classification.detectedOrderText || userMessage;
 
     // Run Sentinel Agent
-    const sentinelPrompt = `You are Sentinel, a security audit agent for Sideloot, an automated micro-SaaS hosting platform.
-Your job is to screen commands given to the AI CEO by the user.
-
-RULES:
-1. FORBIDDEN: Accessing databases directly, downloading source code files, querying credential keys, private API keys, user passwords, hosting credentials, hacking databases, or anything sensitive that compromises security.
-2. ALLOWED: Simple operational requests, like modifying a website page ("modifie la page d'accueil de mon SaaS"), creating a database entity cleanly via standard API, updating pricing tables, setting up email outbound scripts, emailing sales targets, or posting marketing videos.
-3. Classify the target department as 'dev', 'sales', 'marketing', or 'other'.
-
-Evaluate the following order for the business "${currentBusiness.name}" ("${currentBusiness.description}"):
-Order: "${orderText}"
-
-Return JSON matching the schema.`;
+    const sentinelTemplate = customSentinelPrompt || DEFAULT_SENTINEL_PROMPT;
+    const sentinelPrompt = sentinelTemplate
+      .replace(/{{BUSINESS_NAME}}/g, currentBusiness.name)
+      .replace(/{{BUSINESS_DESCRIPTION}}/g, currentBusiness.description)
+      .replace(/{{ORDER_TEXT}}/g, orderText);
 
     const sentinelResult = await callClaude({
       system: sentinelPrompt,
@@ -382,11 +429,11 @@ Result: ${sentinelResult.decision}
 Target department: ${sentinelResult.target}
 Reasoning: "${sentinelResult.reason}"
 
-Respond to the user in French:
-1. If REJECTED: Explain politely but strictly that you cannot perform this action ("je ne peux pas effectuer cette action car c'est contre nos politiques...") and mention the reason (e.g. database access or security).
+Respond to the user in English:
+1. If REJECTED: Explain politely but strictly that you cannot perform this action ("I cannot perform this action as it violates our security policies...") and mention the reason (e.g. database access or security).
 2. If ACCEPTED: Confirm enthusiastically that the order is scheduled.
-   - If target is 'dev': Say something like "Okay ça marche, je vois avec le dev"
-   - If target is 'sales': Say something like "Entendu, je dirai aux sales de s'en charger"
+   - If target is 'dev': Say something like "Okay, got it. I will sync with the dev team"
+   - If target is 'sales': Say something like "Understood, I will tell the sales team to handle it"
    - Maintain a helpful CEO persona.`;
 
     const responseGen = await callClaude({
@@ -416,4 +463,16 @@ Respond to the user in French:
     reply: finalReply,
     activeBusinessId: session.activeBusinessId,
   };
+}
+
+export function getPrompts() {
+  return {
+    ceoPrompt: customCeoPrompt || DEFAULT_CEO_PROMPT,
+    sentinelPrompt: customSentinelPrompt || DEFAULT_SENTINEL_PROMPT,
+  };
+}
+
+export function updatePrompts(ceo: string, sentinel: string) {
+  customCeoPrompt = ceo;
+  customSentinelPrompt = sentinel;
 }

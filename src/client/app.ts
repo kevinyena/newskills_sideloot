@@ -3232,25 +3232,101 @@ async function initWhatsAppCeo() {
   const sendKpisBtn = $('waSendKpisBtn');
   const chatSendBtn = $('waChatSendBtn');
   const chatInput = $<HTMLInputElement>('waChatInput');
+  const phoneInput = $<HTMLInputElement>('waUserPhoneInput');
+  const initiateBtn = $<HTMLButtonElement>('waInitiateBtn');
 
   // Load config on startup
   await fetchWhatsAppConfig();
+
+  // Prefill phone input from config
+  if (phoneInput && whatsappData) {
+    phoneInput.value = whatsappData.userPhoneNumber || '';
+  }
+
+  // Update phone number on blur/change
+  if (phoneInput) {
+    phoneInput.addEventListener('change', async () => {
+      try {
+        const val = phoneInput.value.trim();
+        await apiPost<{ ok: boolean; userPhoneNumber: string }>('/api/whatsapp/update-phone', { phoneNumber: val });
+        console.log('[WhatsApp] Phone number updated:', val);
+      } catch (e) {
+        console.error('[WhatsApp] Failed to update phone number:', e);
+      }
+    });
+  }
+
+  // Initiate conversation (Send Welcome template message)
+  if (initiateBtn && phoneInput) {
+    initiateBtn.addEventListener('click', async () => {
+      const statusDiv = $('waKpiStatus');
+      const statusText = $('waKpiStatusText');
+      statusDiv.classList.remove('hidden');
+      statusText.textContent = "Initiating WhatsApp conversation (sending welcome template)...";
+      initiateBtn.disabled = true;
+
+      try {
+        const phoneVal = phoneInput.value.trim();
+        // First save phone number
+        await apiPost('/api/whatsapp/update-phone', { phoneNumber: phoneVal });
+        // Send template
+        const res = await apiPost<{ ok: boolean; conversationId: string }>('/api/whatsapp/initiate', { phoneNumber: phoneVal });
+        statusText.textContent = `✓ Welcome message successfully sent! Conversation thread ID: ${res.conversationId}`;
+        spendCreditsUsd(0.01, 'whatsapp_initiate_conversation');
+      } catch (e) {
+        statusText.textContent = `✗ Failed to initiate: ${(e as Error).message}`;
+      } finally {
+        initiateBtn.disabled = false;
+      }
+    });
+  }
 
   // Setup KPI button
   sendKpisBtn.addEventListener('click', async () => {
     const statusDiv = $('waKpiStatus');
     const statusText = $('waKpiStatusText');
     statusDiv.classList.remove('hidden');
-    statusText.textContent = "Envoi du rapport KPI en cours...";
+    statusText.textContent = "Sending KPI report via WhatsApp...";
 
     try {
       const res = await apiPost<{ ok: boolean; conversationId: string; message: string }>('/api/whatsapp/send-kpis', {});
-      statusText.textContent = `✓ Rapport KPI envoyé avec succès à la conversation ${res.conversationId} !`;
+      statusText.textContent = `✓ KPI report successfully sent to conversation ${res.conversationId}!`;
       spendCreditsUsd(0.05, 'whatsapp_broadcast_kpis');
     } catch (e) {
-      statusText.textContent = `✗ Échec : ${(e as Error).message}`;
+      statusText.textContent = `✗ Failed: ${(e as Error).message}`;
     }
   });
+
+  // Load prompts on startup
+  fetchWhatsAppPrompts();
+
+  // Setup prompts save button
+  const savePromptsBtn = $<HTMLButtonElement>('waSavePromptsBtn');
+  if (savePromptsBtn) {
+    savePromptsBtn.addEventListener('click', async () => {
+      const ceoInput = $<HTMLTextAreaElement>('waCeoPromptInput');
+      const sentinelInput = $<HTMLTextAreaElement>('waSentinelPromptInput');
+      const statusSpan = $('waPromptSaveStatus');
+      
+      savePromptsBtn.disabled = true;
+      if (statusSpan) statusSpan.textContent = "Saving prompts...";
+      
+      try {
+        await apiPost('/api/whatsapp/prompts', {
+          ceoPrompt: ceoInput.value,
+          sentinelPrompt: sentinelInput.value,
+        });
+        if (statusSpan) statusSpan.textContent = "✓ Saved successfully!";
+        setTimeout(() => {
+          if (statusSpan) statusSpan.textContent = "";
+        }, 3000);
+      } catch (e) {
+        if (statusSpan) statusSpan.textContent = `✗ Error: ${(e as Error).message}`;
+      } finally {
+        savePromptsBtn.disabled = false;
+      }
+    });
+  }
 
   // Setup Chat simulator
   chatSendBtn.addEventListener('click', () => sendSimulatedMessage());
@@ -3259,11 +3335,36 @@ async function initWhatsAppCeo() {
   });
 }
 
+async function fetchWhatsAppPrompts() {
+  try {
+    const data = await apiGet<{ ceoPrompt: string; sentinelPrompt: string }>('/api/whatsapp/prompts');
+    const ceoInput = $<HTMLTextAreaElement>('waCeoPromptInput');
+    const sentinelInput = $<HTMLTextAreaElement>('waSentinelPromptInput');
+    
+    if (ceoInput) ceoInput.value = data.ceoPrompt;
+    if (sentinelInput) sentinelInput.value = data.sentinelPrompt;
+  } catch (e) {
+    console.error('Failed to load WhatsApp prompts:', e);
+  }
+}
+
 async function fetchWhatsAppConfig() {
   try {
     const data = await apiGet<any>('/api/whatsapp/config');
     whatsappData = data;
     renderWhatsAppBusinesses();
+    
+    const phoneInput = $<HTMLInputElement>('waUserPhoneInput');
+    if (phoneInput && whatsappData) {
+      phoneInput.value = whatsappData.userPhoneNumber || '';
+    }
+
+    const firstBubble = document.querySelector('#waChatMessages .chat-bubble.assistant');
+    if (firstBubble && whatsappData && whatsappData.businesses) {
+      const bizNames = whatsappData.businesses.map((b: any) => b.name).join(', ');
+      firstBubble.textContent = `Hello! I am your AI CEO. Before we begin, please specify which business you would like to talk about (${bizNames})?`;
+    }
+
     if (activeBusinessId) {
       showBusinessDetails(activeBusinessId);
     }
@@ -3330,7 +3431,7 @@ function showBusinessDetails(bizId: string) {
   if (!biz.orders || biz.orders.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="5" class="muted" style="padding: 15px; text-align: center; border-bottom: none;">Aucun ordre reçu pour le moment.</td>
+        <td colspan="5" class="muted" style="padding: 15px; text-align: center; border-bottom: none;">No orders received yet.</td>
       </tr>
     `;
   } else {
@@ -3341,7 +3442,7 @@ function showBusinessDetails(bizId: string) {
       const row = document.createElement('tr');
       row.style.borderBottom = '1px solid var(--border)';
       
-      const badgeText = order.status === 'accepted' ? '✓ Accepté' : '✗ Refusé';
+      const badgeText = order.status === 'accepted' ? '✓ Accepted' : '✗ Rejected';
       row.innerHTML = `
         <td style="padding: 10px; color: var(--muted);">${dateStr}</td>
         <td style="padding: 10px; font-weight: 500;">${escapeHtml(order.text)}</td>
@@ -3365,7 +3466,7 @@ async function sendSimulatedMessage() {
   appendChatMessage('user', text);
 
   // Show typing indicator
-  const typingEl = appendChatMessage('assistant', 'En train d\'écrire...', true);
+  const typingEl = appendChatMessage('assistant', 'Typing...', true);
 
   try {
     const res = await apiPost<{ reply: string; activeBusinessId: string | null; db: any }>('/api/whatsapp/chat-simulator', {
@@ -3385,12 +3486,12 @@ async function sendSimulatedMessage() {
     if (res.activeBusinessId) {
       activeBusinessId = res.activeBusinessId;
       const biz = whatsappData.businesses.find((b: any) => b.id === activeBusinessId);
-      $('waChatActiveBiz').textContent = `Business actif : ${biz ? biz.name : 'Aucun'}`;
+      $('waChatActiveBiz').textContent = `Active Business: ${biz ? biz.name : 'None'}`;
       showBusinessDetails(activeBusinessId);
     }
   } catch (e) {
     typingEl.remove();
-    appendChatMessage('assistant', `⚠️ Erreur : ${(e as Error).message}`);
+    appendChatMessage('assistant', `⚠️ Error: ${(e as Error).message}`);
   }
 }
 

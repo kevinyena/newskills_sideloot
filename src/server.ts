@@ -34,12 +34,18 @@ import {
 } from './skills/runtime/insta-api.js';
 import {
   loadDatabase,
+  saveDatabase,
   processUserMessage,
   loadConversations,
+  DEFAULT_CEO_PROMPT,
+  DEFAULT_SENTINEL_PROMPT,
+  getPrompts,
+  updatePrompts,
 } from './skills/runtime/CeoAgent.js';
 import {
   broadcastKpis,
   sendWhatsAppMessage,
+  initiateWhatsAppConversation,
 } from './skills/runtime/whatsapp-api.js';
 
 type TikTokPostMode = 'inbox' | 'direct';
@@ -589,6 +595,33 @@ app.get('/api/whatsapp/config', async (_req: Request, res: Response) => {
   }
 });
 
+app.post('/api/whatsapp/update-phone', async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber } = req.body as { phoneNumber?: string };
+    if (!phoneNumber) return res.status(400).json({ error: 'Numéro manquant' });
+
+    const db = await loadDatabase();
+    db.userPhoneNumber = phoneNumber;
+    await saveDatabase(db);
+
+    res.json({ ok: true, userPhoneNumber: db.userPhoneNumber });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/whatsapp/initiate', async (req: Request, res: Response) => {
+  try {
+    const { phoneNumber } = req.body as { phoneNumber?: string };
+    if (!phoneNumber) return res.status(400).json({ error: 'Numéro manquant' });
+
+    const conversationId = await initiateWhatsAppConversation(phoneNumber);
+    res.json({ ok: true, conversationId });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
 app.post('/api/whatsapp/send-kpis', async (_req: Request, res: Response) => {
   try {
     const result = await broadcastKpis();
@@ -617,31 +650,165 @@ app.post('/api/whatsapp/chat-simulator', async (req: Request, res: Response) => 
   }
 });
 
+// ---------- WhatsApp Prompts Endpoints ----------
+
+app.get('/api/whatsapp/prompts', async (_req: Request, res: Response) => {
+  try {
+    const db = await loadDatabase();
+    res.json({
+      ceoPrompt: db.ceoPrompt || DEFAULT_CEO_PROMPT,
+      sentinelPrompt: db.sentinelPrompt || DEFAULT_SENTINEL_PROMPT,
+    });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+app.post('/api/whatsapp/prompts', async (req: Request, res: Response) => {
+  try {
+    const { ceoPrompt, sentinelPrompt } = req.body as { ceoPrompt?: string; sentinelPrompt?: string };
+    const db = await loadDatabase();
+    
+    if (ceoPrompt !== undefined) {
+      db.ceoPrompt = ceoPrompt;
+      updatePrompts(ceoPrompt, db.sentinelPrompt || DEFAULT_SENTINEL_PROMPT);
+    }
+    if (sentinelPrompt !== undefined) {
+      db.sentinelPrompt = sentinelPrompt;
+      updatePrompts(db.ceoPrompt || DEFAULT_CEO_PROMPT, sentinelPrompt);
+    }
+    
+    await saveDatabase(db);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
+
+// ---------- WhatsApp Webhook (Deduplicated & Asynchronous) ----------
+
+const processedMessageIds = new Set<string>();
+const activeConversations = new Set<string>();
+
 app.post('/api/whatsapp/webhook', async (req: Request, res: Response) => {
   try {
     console.log('[whatsapp-webhook] Received webhook payload:', JSON.stringify(req.body));
 
-    const { event, data } = req.body as {
-      event: string;
-      data: {
-        messageId: string;
-        conversationId: string;
-        accountId: string;
-        text: string;
+    const body = req.body as {
+      event?: string;
+      data?: {
+        messageId?: string;
+        conversationId?: string;
+        text?: string;
+        message?: {
+          id?: string;
+          text?: string;
+          conversationId?: string;
+          direction?: string;
+        };
+        thread?: {
+          id?: string;
+        };
+      };
+      message?: {
+        id?: string;
+        conversationId?: string;
+        text?: string;
+        direction?: string;
+      };
+      conversation?: {
+        id?: string;
       };
     };
 
-    if (event !== 'message.received' || !data) {
+    if (body.event !== 'message.received') {
       return res.status(200).send('Event non géré');
     }
 
-    const result = await processUserMessage(data.conversationId, data.text);
-    await sendWhatsAppMessage(data.conversationId, result.reply);
+    let conversationId = '';
+    let text = '';
+    let msgId = '';
+    let direction = '';
 
-    res.status(200).json({ status: 'ok', replied: true });
+    // 1. Try direct root structures (Zernio real format)
+    if (body.message) {
+      conversationId = body.message.conversationId || '';
+      text = body.message.text || '';
+      msgId = body.message.id || '';
+      direction = body.message.direction || '';
+    }
+    if (!conversationId && body.conversation) {
+      conversationId = body.conversation.id || '';
+    }
+
+    // 2. Try nested body.data structure as a fallback
+    if ((!conversationId || !text) && body.data) {
+      const data = body.data;
+      conversationId = conversationId || data.conversationId || (data.thread && data.thread.id) || (data.message && data.message.conversationId) || '';
+      text = text || data.text || (data.message && data.message.text) || '';
+      msgId = msgId || data.messageId || (data.message && data.message.id) || '';
+      direction = direction || (data.message && data.message.direction) || '';
+    }
+
+    // If direction is explicitly set and not incoming (i.e. outgoing/bot's own message), ignore it
+    if (direction && direction !== 'incoming') {
+      console.log(`[whatsapp-webhook] Ignoring non-incoming message (direction: ${direction})`);
+      return res.status(200).send('Ignored outgoing message');
+    }
+
+    if (!conversationId || !text) {
+      console.warn('[whatsapp-webhook] Webhook received message but could not find conversationId or text in payload:', JSON.stringify(body));
+      return res.status(400).send('Missing conversationId or text in webhook payload');
+    }
+
+    // Deduplication check
+    if (msgId) {
+      if (processedMessageIds.has(msgId)) {
+        console.log(`[whatsapp-webhook] Duplicate message detected (msgId: ${msgId}). Skipping.`);
+        return res.status(200).json({ status: 'ok', duplicate: true });
+      }
+      processedMessageIds.add(msgId);
+      // Keep memory bounded
+      if (processedMessageIds.size > 1000) {
+        const firstValue = processedMessageIds.values().next().value;
+        if (firstValue !== undefined) {
+          processedMessageIds.delete(firstValue);
+        }
+      }
+    }
+
+    // Concurrency lock to prevent multiple concurrent Claude calls for the same conversation
+    if (activeConversations.has(conversationId)) {
+      console.log(`[whatsapp-webhook] Conversation ${conversationId} is currently being processed. Ignoring to prevent concurrent loops.`);
+      return res.status(200).json({ status: 'ok', processing: true });
+    }
+
+    console.log(`[whatsapp-webhook] Processing message asynchronously: msgId=${msgId}, conversationId=${conversationId}: "${text}"`);
+    
+    // Respond immediately to Zernio to prevent timeout and retries
+    res.status(200).json({ status: 'ok', received: true });
+
+    activeConversations.add(conversationId);
+
+    // Process in background
+    (async () => {
+      try {
+        const result = await processUserMessage(conversationId, text);
+        await sendWhatsAppMessage(conversationId, result.reply);
+        console.log(`[whatsapp-webhook] Successfully replied to msgId=${msgId}`);
+      } catch (err) {
+        console.error(`[whatsapp-webhook] Asynchronous processing error for msgId=${msgId}:`, err);
+      } finally {
+        activeConversations.delete(conversationId);
+        console.log(`[whatsapp-webhook] Released lock for conversation ${conversationId}`);
+      }
+    })();
+
   } catch (e) {
-    console.error('[whatsapp-webhook] Error processing webhook:', e);
-    res.status(500).json({ error: (e as Error).message });
+    console.error('[whatsapp-webhook] Error in webhook router:', e);
+    if (!res.headersSent) {
+      res.status(500).json({ error: (e as Error).message });
+    }
   }
 });
 
