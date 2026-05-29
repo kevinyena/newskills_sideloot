@@ -655,25 +655,48 @@ app.post('/api/whatsapp/webhook', async (req: Request, res: Response) => {
       data?: {
         messageId?: string;
         conversationId?: string;
-        accountId?: string;
         text?: string;
         message?: {
           id?: string;
           text?: string;
+          conversationId?: string;
         };
         thread?: {
           id?: string;
         };
       };
+      message?: {
+        id?: string;
+        conversationId?: string;
+        text?: string;
+      };
+      conversation?: {
+        id?: string;
+      };
     };
 
-    if (body.event !== 'message.received' || !body.data) {
+    if (body.event !== 'message.received') {
       return res.status(200).send('Event non géré');
     }
 
-    const data = body.data;
-    const conversationId = data.conversationId || (data.thread && data.thread.id);
-    const text = data.text || (data.message && data.message.text);
+    let conversationId = '';
+    let text = '';
+
+    // 1. Try direct root structures (Zernio real format)
+    if (body.message) {
+      conversationId = body.message.conversationId || '';
+      text = body.message.text || '';
+    }
+    if (!conversationId && body.conversation) {
+      conversationId = body.conversation.id || '';
+    }
+
+    // 2. Try nested body.data structure as a fallback
+    if ((!conversationId || !text) && body.data) {
+      const data = body.data;
+      conversationId = conversationId || data.conversationId || (data.thread && data.thread.id) || (data.message && data.message.conversationId) || '';
+      text = text || data.text || (data.message && data.message.text) || '';
+    }
 
     if (!conversationId || !text) {
       console.warn('[whatsapp-webhook] Webhook received message but could not find conversationId or text in payload:', JSON.stringify(body));
