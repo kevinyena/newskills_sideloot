@@ -91,9 +91,11 @@ export async function initiateWhatsAppConversation(phoneNumber: string): Promise
   const cleanNumber = phoneNumber.replace(/\D/g, '');
 
   const templatesToTry = [
+    { name: 'welcome_sideloot_simple', lang: 'en_US' },
     { name: 'welcome_sideloot_utility', lang: 'en_US' },
     { name: 'welcome_sideloot_us', lang: 'en_US' },
     { name: 'welcome_sideloot', lang: 'en' },
+    { name: 'welcome_var2', lang: 'en' },
   ];
 
   for (const t of templatesToTry) {
