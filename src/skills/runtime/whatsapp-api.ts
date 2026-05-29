@@ -6,6 +6,8 @@ export interface ZernioConversation {
   platform: string;
   accountId: string;
   updatedAt?: string;
+  participantId?: string;
+  participantUsername?: string;
   contact?: {
     name?: string;
     identifier?: string;
@@ -90,6 +92,31 @@ export async function initiateWhatsAppConversation(phoneNumber: string): Promise
   const waAcc = await getWhatsAppAccount();
   const cleanNumber = phoneNumber.replace(/\D/g, '');
 
+  // 1. Check if a conversation with this participant already exists
+  try {
+    const res = await fetch('https://zernio.com/api/v1/inbox/conversations', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { conversations?: ZernioConversation[]; data?: ZernioConversation[] };
+      const conversations = data.data || data.conversations || [];
+      const existing = conversations.find(
+        (c) => c.platform === 'whatsapp' && (c.participantId === cleanNumber || c.participantUsername === cleanNumber || (c.contact && c.contact.identifier === cleanNumber))
+      );
+      if (existing) {
+        const conversationId = existing._id || existing.id;
+        if (conversationId) {
+          console.log(`[whatsapp-api] Found existing active conversation: ${conversationId}. Sending free-form welcome message...`);
+          await sendWhatsAppMessage(conversationId, 'Welcome on sideloot buddy!');
+          return conversationId;
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[whatsapp-api] failed to check for existing conversation:', e);
+  }
+
+  // 2. Fallback: If no conversation exists, we MUST try templates
   const templatesToTry = [
     { name: 'welcome_sideloot_simple', lang: 'en_US' },
     { name: 'welcome_sideloot_utility', lang: 'en_US' },
