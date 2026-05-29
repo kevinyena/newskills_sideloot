@@ -689,6 +689,29 @@
         <button id="waSendKpisBtn" class="btn primary">📊 Broadcast KPIs</button>
       </div>
 
+      <!-- Prompts Configuration Section -->
+      <details style="margin-bottom: 20px; padding: 12px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border);">
+        <summary style="cursor: pointer; font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 8px;">
+          <span>⚙️ Configure System Prompts</span>
+        </summary>
+        <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text);">CEO AI Agent System Prompt Template:</label>
+            <textarea id="waCeoPromptInput" rows="8" style="width: 100%; font-family: monospace; font-size: 12px; padding: 8px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; resize: vertical;"></textarea>
+            <span class="muted small">Available placeholders: <code>{{BUSINESSES_LIST}}</code>, <code>{{TASKS_YESTERDAY_LIST}}</code>, <code>{{ACTIVE_BUSINESS_ID}}</code></span>
+          </div>
+          <div>
+            <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text);">Sentinel Safety Agent System Prompt Template:</label>
+            <textarea id="waSentinelPromptInput" rows="8" style="width: 100%; font-family: monospace; font-size: 12px; padding: 8px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; resize: vertical;"></textarea>
+            <span class="muted small">Available placeholders: <code>{{BUSINESS_NAME}}</code>, <code>{{BUSINESS_DESCRIPTION}}</code>, <code>{{ORDER_TEXT}}</code></span>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px;">
+            <span id="waPromptSaveStatus" class="muted small" style="display: flex; align-items: center; margin-right: 8px;"></span>
+            <button id="waSavePromptsBtn" class="btn primary" style="padding: 6px 16px;">Save Prompts</button>
+          </div>
+        </div>
+      </details>
+
       <div id="waKpiStatus" class="status hidden" style="margin-bottom: 12px; padding: 10px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border);">
         <div class="spinner"></div>
         <span id="waKpiStatusText">Sending KPI report...</span>

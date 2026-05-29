@@ -3297,11 +3297,55 @@ async function initWhatsAppCeo() {
     }
   });
 
+  // Load prompts on startup
+  fetchWhatsAppPrompts();
+
+  // Setup prompts save button
+  const savePromptsBtn = $<HTMLButtonElement>('waSavePromptsBtn');
+  if (savePromptsBtn) {
+    savePromptsBtn.addEventListener('click', async () => {
+      const ceoInput = $<HTMLTextAreaElement>('waCeoPromptInput');
+      const sentinelInput = $<HTMLTextAreaElement>('waSentinelPromptInput');
+      const statusSpan = $('waPromptSaveStatus');
+      
+      savePromptsBtn.disabled = true;
+      if (statusSpan) statusSpan.textContent = "Saving prompts...";
+      
+      try {
+        await apiPost('/api/whatsapp/prompts', {
+          ceoPrompt: ceoInput.value,
+          sentinelPrompt: sentinelInput.value,
+        });
+        if (statusSpan) statusSpan.textContent = "✓ Saved successfully!";
+        setTimeout(() => {
+          if (statusSpan) statusSpan.textContent = "";
+        }, 3000);
+      } catch (e) {
+        if (statusSpan) statusSpan.textContent = `✗ Error: ${(e as Error).message}`;
+      } finally {
+        savePromptsBtn.disabled = false;
+      }
+    });
+  }
+
   // Setup Chat simulator
   chatSendBtn.addEventListener('click', () => sendSimulatedMessage());
   chatInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') sendSimulatedMessage();
   });
+}
+
+async function fetchWhatsAppPrompts() {
+  try {
+    const data = await apiGet<{ ceoPrompt: string; sentinelPrompt: string }>('/api/whatsapp/prompts');
+    const ceoInput = $<HTMLTextAreaElement>('waCeoPromptInput');
+    const sentinelInput = $<HTMLTextAreaElement>('waSentinelPromptInput');
+    
+    if (ceoInput) ceoInput.value = data.ceoPrompt;
+    if (sentinelInput) sentinelInput.value = data.sentinelPrompt;
+  } catch (e) {
+    console.error('Failed to load WhatsApp prompts:', e);
+  }
 }
 
 async function fetchWhatsAppConfig() {
@@ -3313,6 +3357,12 @@ async function fetchWhatsAppConfig() {
     const phoneInput = $<HTMLInputElement>('waUserPhoneInput');
     if (phoneInput && whatsappData) {
       phoneInput.value = whatsappData.userPhoneNumber || '';
+    }
+
+    const firstBubble = document.querySelector('#waChatMessages .chat-bubble.assistant');
+    if (firstBubble && whatsappData && whatsappData.businesses) {
+      const bizNames = whatsappData.businesses.map((b: any) => b.name).join(', ');
+      firstBubble.textContent = `Hello! I am your AI CEO. Before we begin, please specify which business you would like to talk about (${bizNames})?`;
     }
 
     if (activeBusinessId) {
