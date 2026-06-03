@@ -1,95 +1,11 @@
 {
-  "status": "completed",
-  "step": 5,
+  "status": "generating",
+  "step": 1,
   "totalSteps": 5,
-  "statusText": "Génération complétée avec succès !",
-  "files": [
-    "index.html",
-    "style.css",
-    "app.js",
-    "api.js"
-  ],
+  "statusText": "Étape 1/5 : Recherche de designs de landing page sur Mobbin...",
+  "files": [],
   "mobbinLandingQueries": [
-    "AI voice assistant SaaS landing page dark mode with glowing orb",
-    "futuristic AI agent product landing page purple cyan gradient hero"
-  ],
-  "mobbinLandingScreens": [
-    {
-      "id": "5d90d2f8-d829-4a38-91a9-0d70845f4b5f",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.w6e_qHlC_G_V9dix.MeWNTVmDlf-SL3GGjKHLUwwZ9_L840ixFEwn4Cstl03V4oI1jhtmqPEIEPZH15499qjwZpPq9gsJLikYwD_m8BOKOkKa7DXfLr15YOd6_AhacAir0XgNreBc6_mucVTo2ep_KML8EwC0nE3w7HfUT_SEkotmqgZiHdmCt_7tYxDVh4GO3MH73bA0uFLKeXZ0OfOzJcbAh0Qd0SEM5aFqNFRGiU3wsTdY_4oMmj7qb1J1-nenj3dYTnRrKS7L6b6F-8aze-CvZA6erIhA1z7nHDDUDQsSP0Op1-QUkt6YX8vPL59CK8wATJ8Z80YftrIjKD3QjOBeZXeHditK1CWNV3WVibJoh5H5yXe8f9qI9FKsatZR-A_JuoQVPNoid7XJBV_SbuMZM4ibGfi2nVI2VqUzM3ilWoUMnO2BgLm1ISWVmXFh7s5H-4fcMt6W7Wc",
-      "mobbin_url": "https://mobbin.com/screens/5d90d2f8-d829-4a38-91a9-0d70845f4b5f",
-      "app_name": "PlayAI",
-      "platform": "web"
-    },
-    {
-      "id": "c960e4d4-12cc-4211-ac97-83136a5c152f",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.TY4ZG4OUmY1y4g1R.PcPf_YuRZobACPqX4NL_G1LxgMX8sKAh89XMZOuv0cWpkEng0qujYwD4F2hcbMC7KQ2uH7bo-VPoe6U3mv3zcdK24CG5TvbnsOrzoMuEMca0AIfdLsBNSzqUPu-XN6Gm3t8KK2fvwjqkUrRlPyhNi2I7-A5HrXyNGRuuw0TX0RGq9kt1Y5s5GIKO96wbl9yXDQoZYZbgL7wjqAcmVpfqZWcb0_ELrrE6IMNNOSfA4gTWwwbUj_XP5qmpqQE_BLYxBkxItrzR8g-Vmmk-TXY31yYZUiSRDgW0T41hdPgTui3oP4B5l6frElspWX_kIlI1Se2U1A80l6NPlDC7vP0EchhfCqSB9Q22ZeVviqALRMr-sb9KK-zDJ9th9QmUkJwlcT_TmTjjgevBXWG6yoblCuY2SCwNO3pzYEh8L9xxaOLvxpXB0_cml0Z4W6-flJc",
-      "mobbin_url": "https://mobbin.com/screens/c960e4d4-12cc-4211-ac97-83136a5c152f",
-      "app_name": "Vapi",
-      "platform": "web"
-    },
-    {
-      "id": "c5a0fb5d-d8fe-4cd7-9bf6-237cac96a3aa",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.uapb8hX5gQlPs1em.Rcyn8jdy4CwvTmkgZrMoUM3A3f5QORbDG1QknWO_w7LqFnl6jzxQ7Gcw64yIvfgjhRJZ4dZxYp1gEuvrB_t4_CPlkNTJKdOlRZMPAYJAdnRgtt6G_tbbzD1lNdsrxG4wOmPTbXk6Nxz4zrExG6jK0ECabj6QOp4OvPnc57Ts37lLDrlLbuxrfahJQRteCzF4cxGKvRNsYtpdctI2s0JF2eSljdRe1BSGHdJj8vzJU7y5bD5RGGhXMdOM-4C3Poz5ftWNDNj91f8O8N5zRLHRrdoRBxm0KbO2tJU7uqJdQHLzwPE6kcAmS8T9gr4CuFSyidKyblLQ2qBGE8VKDmh-Kv9QEHYazUl02s4Q5jqRKDmYp-K0Du6mYkoPhYtZlTYg0uc8jNh5Zhm6sQw8ZZoCLI3IzmspjJn4QJfRe67Lat3XL1Q2RQ2K650G12fG3E4",
-      "mobbin_url": "https://mobbin.com/screens/c5a0fb5d-d8fe-4cd7-9bf6-237cac96a3aa",
-      "app_name": "Lindy",
-      "platform": "web"
-    },
-    {
-      "id": "3cfeb1b0-d89a-4b34-8bc8-e677792ba8b6",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.llZaC7wrXgVz4cL4.z1Z0f5U7Hki2KDsr7KC7tgcmvauiOuKqBaSrzZo5_28iuieZuun10LNKGkUPiMBoN3nhBbUNP8Il9AoygSjufy-d3F4qrBiIne9jbvlF40_SbK0-xlS72WCWrZpuvvYBgvG0faPTgvns50k53H-HH6j-7fcFRxWN3p9lfmw5rNQkwNd-7gZMHy-hsxBFVURqB3AztLSjMVYcMkneSZEJcY0hjQUtqts8v5SGZ8yWAwTN6I0L3E6OrEOO2IsT1lgc_E1o2iSpsMDx6O0nIXQGuYgu_uCQZhwToHIG3pe96g-Avk4Nd-wnbe3MvzQbLH-gLuX8jjXF-foezAmAHgkyJfPufMvoWAS6s6v1LC4tjLN44NznyNPihsOTeyJxKpjbDzyae9PFIZGxnPs_H8YvtZ5mGHRXp4XP1L5pUwxF0-9qu5n5FvKg2hOPf9ifOxE",
-      "mobbin_url": "https://mobbin.com/screens/3cfeb1b0-d89a-4b34-8bc8-e677792ba8b6",
-      "app_name": "Chatbase",
-      "platform": "web"
-    }
-  ],
-  "mobbinAppQueries": [
-    "AI voice assistant interface animated waveform listening state",
-    "no-code embed snippet generator settings panel dark UI",
-    "conversational analytics dashboard KPI cards neon charts"
-  ],
-  "mobbinAppScreens": [
-    {
-      "id": "c9b51af8-9575-4b5c-83c5-eb74049c93bf",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.IyPuEuNY2n2rJ-xO.Rmoid8k2Ve9fgT5vl9mRCjoLBrAR9EkeQrykcje8T_SRnENMHOP97fO0Td9GzsJXqIH6h-0HQ0PvwfRQvPO5BdnO581_10bWYjgjDuFJLt4wE8hAvr8Yvy5yAd1zGARLixXmF5QQVrX-mRbYD4HQ6fGbXIVTqH5TtZHG44z0TcYFLDZpDZN9KAqzEPbb1MKdnpZhfYrozWwHv7jC-gfd_ABrf6DadjqgIZ6YB4NqCtd-HjOu81DGN43m-11JpV0HZRnBrfgETSAHPPh7YAP5xwltRBVHG2HLWqG4gex9x7psyGVZp8TqbiEJrss1RSSCO3yu-vPK4vNJAsOamgupHLS-yDupWukRWlqfDjoNVku39nna8MV-tXVDcyDIjCpZvr3zD4M18dN-aLDtiijWWC6jaQR-PjLNMd5CTX0VLZksKF4iUz_Pdm988vqY8FA",
-      "mobbin_url": "https://mobbin.com/screens/c9b51af8-9575-4b5c-83c5-eb74049c93bf",
-      "app_name": "Microsoft Copilot",
-      "platform": "web"
-    },
-    {
-      "id": "cf492872-e47b-453b-b476-0b5495411a83",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.SuWUN6XpATkQM6O3.kyYcpsaN_ne9EeXUPTb2g1tXnJ2so-pufwzlkYtSKCVp7FR2z6rwJxwuOhNTgEG-dG_kI-Bb3JME5FjnIMhRX403S3p4M5jxNQa2Ma4DtwvRS3vigBc_rHhe_S-jc3A9ZZJ2kKxODJ7r3LeLnv7JCSXfItjtuuXOrfHccmkSp_v67-Pe7VKFw1NI9WLXc46G6qquCrnH1VCHOpkbQ-1BOb3KgGYRZNF6iDhRrsehJ0lTkqmSsCGivQ_-_VNd5Xm4HoAaskyX2mNkqVo--VNEKVjI21G2m6CNqZqN0n7mzsENqIEvwF8tDV2bwN7H-u8BZhAWJbdYWM-GuGAtuymecRqLh8gi4vuNm0CuMtURog60_4R2tqGLN5-cXxY7Dj1cg6QMb6h2YtxFn17EzAtoEXQnd09PhAYAeVwppQXz2iVSAE4AQ4_r5_AvpJPTCQY",
-      "mobbin_url": "https://mobbin.com/screens/cf492872-e47b-453b-b476-0b5495411a83",
-      "app_name": "ElevenLabs",
-      "platform": "web"
-    },
-    {
-      "id": "5255036e-8175-4576-ace0-f0349de63574",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.WS7a_MpwXbBqgsXF.EvlSiAaGS9aEU1HixuskXuJ_QfTWyMuiQgj3r9ySrD23midJkK4su0_kCHSpCzdInGsHWJuP5krf2_uU9JlAtk7MopCkOYA3zyr1iuASLq7m7KYCetyNvmvtWc3zqOKdEKoMjWAFyZJZI6Mk3LDEzrFXRz24zbtQes9Ykgi1N3rv1g-0_Ffgt58bDoScfwg-ujZtPb5p4CCHr5NYJ9EMcPyBWVnFHWnpScPytRdNXh7xz1lDGX9w6Y4Is4d03qaZOO79W1qYOu_OdAJ-FFEtC6HwBoFBPO3GlZGg5B6SSq8BBAiJ6ssCxhuPUjCiOleYAptcA6HIfhA0xMmSLF_Rcb_x8-4Qr9V8xMoFQ17LEX0sMbS97Orcrk43iFj2e4Uc_9aWLt_vbwKVaXk2h5_V3Zm-BJ3bop6_OK9ZE8yNE6w8uFGKHAAf9h6MDWcNoV8",
-      "mobbin_url": "https://mobbin.com/screens/5255036e-8175-4576-ace0-f0349de63574",
-      "app_name": "Tally",
-      "platform": "web"
-    },
-    {
-      "id": "c36b84a3-8375-42a2-9184-bb4549b417fd",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.ab6pzJ3WOjJdaSV4.7BWWRlejfnqWg4hPci-mxJ_-titPBAbJNeq1O2mcoXJEcugnkn4VC2w9y6Da1Z_aFm76R818Xbxfctby4yOGGkOyGRPOmEuTHZBVIhAk_07rgYS6eZwQXirL2EZhPxYKwV_0N4LClP6PW9PRXy8Efk2VKdXEyL-DX78Cv2lAZIFK2iWv9PGcgYVXD8nOB9oSr-BMhF-QEbqGiNxUGVqc_2Mn6-juR694KunSn3sbq-ItvlA-awxHYJgQBqSf8l5emBgUOVt80WrXTV8wcZvtuRi3Z-Ww_S7w6QQNJ-63cuP61Y1p4wHV03a-Oh00MQLa3pwdE2PFNzMiyyM6l58Zu-DbV2mm5LSgHe-ftf-m0NG3ew4uW5DtrdCeFpAxT6kPsJoEB6CKb3bxH9lkJgdK1_HYzKXVaIoGZzvOTS4NENQ_PrhYG2g5VPVvG9KXnmQ",
-      "mobbin_url": "https://mobbin.com/screens/c36b84a3-8375-42a2-9184-bb4549b417fd",
-      "app_name": "Homerun",
-      "platform": "web"
-    },
-    {
-      "id": "ad361de1-19e5-4115-b654-876e0d8c06a8",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.XuxgAOzVOzPp66xg.SJN6Lli7cloGPZa95pGZYUOd-grYN0UKiTWL-FZQJDjZ7Qjf6MDmQ-Z0q0cT4TeIGrh6qY2OjB8KPIAvcKTHKu2UIGjycNE07YK5cI9OcUW6-2Ti16K8BdatWRLIeM4sZzxvQmlyERNbhKZMsVYCdUqEQaSAfcbbq6NvpwQYLg2UkWyNOBGoXuvNwj_vQc0U1nscA3LaWmkV8lKAK2R94iM6USNEIjsHnU5ULGKPu4Jzp-X35ExO7jnMnDiXIMpryfl-7GYTOWPAlZNMZARQpkbh4NhcYmHRQJytMlh3obKQ4eraIFg9-XVXFA7GIU5CAuqNWko0qiHWHFB7h0lz68VTN6BTc7rE_XZa3Sc07y-xVO_w0Oclk-oBkBiKaK8cfPbvqfNdyO70dfgsTt34GZ4lwGGljMu07Le92iYYUnnDsQyvVurVQiDkM_iUk1c",
-      "mobbin_url": "https://mobbin.com/screens/ad361de1-19e5-4115-b654-876e0d8c06a8",
-      "app_name": "Lovable",
-      "platform": "web"
-    },
-    {
-      "id": "9bc4fa4c-2460-4b34-9a12-a8cc9a5e3d42",
-      "image_url": "https://bytescale.mobbin.com/FW25bBB/image/mobbin.com/prod/file.webp?enc=1.Pjvjficq.Ji-q0fYxZcK31svI.lBkdJOBZu7CyLbYIeyqd3qx3SBQHkyDan6kOgeKz8GjtFYGAa0GAndMmfJ_uoygRWJvfPwnHePs1AyJPPVUF9yL2lvb4-p2_2mwDeO_rpE-hHJedZColh14OhqYPZDGMP1Tg2KPwxsqZyBtuf0guaXE-gWyffeC3nyQ81hnJLhKNPTCMjnJc5VCE9if-XzCfQ9dqptKVVBDd69gAxDJxiLPyWLqbpdWHhwbWnhDGlnHh6fF_voUkANAGvLmYP9CJ4DJxb_KL3zM45X8LJo8RnpgA9QAvArMmOGC0TtPR4HuTDJUQanaSt6hq9BlzCsY6rKiMDeSctdOZslw7lyLNmiz_bCYzCFUBbwaR8rbTNpYO2PGc5VT8C6CrOpehGTSrc0TFt2N-hsT-A_WNyOjAJVpl9_DqiD-q_OQ6dTZeyGE5oHsQg5TT7PhInZA2Jv8",
-      "mobbin_url": "https://mobbin.com/screens/9bc4fa4c-2460-4b34-9a12-a8cc9a5e3d42",
-      "app_name": "Zoho CRM",
-      "platform": "web"
-    }
+    "yoga studio wellness landing page calm natural tones booking CTA",
+    "fitness class booking website hero section serene premium design"
   ]
 }

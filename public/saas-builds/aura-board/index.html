@@ -3,112 +3,97 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aura Board — Votre meilleur vendeur ne dort jamais</title>
+<title>Aura Board — L'art du rasage, redéfini.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- NAV -->
-<header class="nav">
-  <a href="#" class="logo"><span class="orb-mini"></span> Aura<b>Board</b></a>
-  <nav class="nav-links">
-    <a href="#how">Comment ça marche</a>
-    <a href="#cases">Cas d'usage</a>
-    <a href="#pricing">Tarifs</a>
-    <a href="#" id="navDash">Dashboard</a>
+<header id="nav">
+  <a href="#" class="brand"><i class="fa-solid fa-scissors"></i> AURA BOARD</a>
+  <nav>
+    <a href="#services">Services</a>
+    <a href="#team">Maîtres</a>
+    <a href="#gallery">Salon</a>
+    <a href="#" onclick="openAdmin(event)" class="admin-link">Admin</a>
   </nav>
-  <button class="btn-primary" id="navCta">Essayer gratuitement</button>
+  <button class="btn-gold" onclick="openBooking()">Réserver</button>
 </header>
 
-<!-- HERO -->
 <section class="hero">
-  <div class="glow g1"></div><div class="glow g2"></div>
-  <span class="badge"><i class="fa-solid fa-bolt"></i> Agent vocal IA · disponible 24h/24</span>
-  <h1>Votre meilleur vendeur<br><span class="grad">ne dort jamais.</span></h1>
-  <p class="sub">Copiez un snippet dans le <code>&lt;head&gt;</code> de votre site, et un agent vocal accueille, guide et convertit vos visiteurs en 30 secondes.</p>
-  <div class="orb-wrap">
-    <div class="orb" id="orb"><div class="orb-core"></div><div class="ring r1"></div><div class="ring r2"></div></div>
-    <div class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  </div>
-  <p class="caption" id="caption">Cliquez pour parler à Aura</p>
-  <div class="hero-cta">
-    <button class="btn-primary lg" id="talkBtn"><i class="fa-solid fa-microphone"></i> Parler à Aura</button>
-    <button class="btn-ghost lg" id="heroCta">Générer mon snippet</button>
+  <div class="hero-grain"></div>
+  <div class="hero-inner">
+    <span class="eyebrow">— BARBIER PREMIUM · DEPUIS 1987 —</span>
+    <h1>L'art du rasage,<br><em>redéfini.</em></h1>
+    <p>Une expérience de barbier d'exception. Lame chaude, cuir, laiton et un savoir-faire transmis de main de maître.</p>
+    <div class="hero-cta">
+      <button class="btn-gold lg" onclick="openBooking()">Réserver maintenant <i class="fa-solid fa-arrow-right"></i></button>
+      <span class="rating"><i class="fa-solid fa-star"></i> 4.9 · 2 400+ clients</span>
+    </div>
   </div>
 </section>
 
-<!-- HOW -->
-<section id="how" class="section">
-  <h2>Lancé en <span class="grad">3 étapes</span></h2>
-  <div class="grid-3">
-    <div class="card step"><span class="num">1</span><h3>Copiez le snippet</h3><p>Personnalisez votre agent et obtenez votre balise <code>&lt;script&gt;</code>.</p></div>
-    <div class="card step"><span class="num">2</span><h3>Collez dans le &lt;head&gt;</h3><p>Une seule ligne. Aucune dépendance, aucun build.</p></div>
+<section class="trust">
+  <span><i class="fa-solid fa-lock"></i> Paiement sécurisé</span>
+  <span><i class="fa-solid fa-rotate-left"></i> Annulation gratuite</span>
+  <span><i class="fa-solid fa-award"></i> Maîtres certifiés</span>
+</section>
+
+<section id="services" class="section">
+  <div class="head"><span class="eyebrow">PRESTATIONS</span><h2>Nos signatures</h2></div>
+  <div class="grid services-grid"></div>
+</section>
+
+<section id="team" class="section dark">
+  <div class="head"><span class="eyebrow">L'ÉQUIPE</span><h2>Nos maîtres-barbiers</h2></div>
+  <div class="grid team-grid"></div>
+</section>
+
+<section id="gallery" class="section">
+  <div class="head"><span class="eyebrow">AMBIANCE</span><h2>Dans l'atelier</h2></div>
+  <div class="gallery">
+    <img src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=600&q=80" alt="">
+    <img src="https://images.unsplash.com/photo-1599351431202-1e0f0137899a?w=600&q=80" alt="">
   </div>
 </section>
 
-<!-- CASES -->
-<section id="cases" class="section">
-  <h2>Pensé pour <span class="grad">votre métier</span></h2>
-  <div class="grid-3">
-    <div class="card case"><i class="fa-solid fa-cart-shopping"></i><h3>E-commerce</h3><p class="chat">« Hésitant sur la taille ? Je vous conseille le M, livré demain. »</p></div>
-    <div class="card case"><i class="fa-solid fa-calendar-check"></i><h3>Services</h3><p class="chat">« Je vous trouve un créneau jeudi 14h, je confirme votre RDV ? »</p></div>
+<section class="section dark testi">
+  <div class="head"><span class="eyebrow">TÉMOIGNAGES</span><h2>Ce qu'ils en disent</h2></div>
+  <div class="grid testi-grid">
+    <blockquote><div class="stars"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></div><p>« Le meilleur rasage à l'ancienne de ma vie. L'ambiance est sublime. »</p><cite>— Julien M.</cite></blockquote>
+    <blockquote><div class="stars"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></div><p>« Précision chirurgicale et accueil royal. Je ne vais plus ailleurs. »</p><cite>— Karim B.</cite></blockquote>
   </div>
 </section>
 
-<!-- PRICING -->
-<section id="pricing" class="section">
-  <h2>Des tarifs <span class="grad">transparents</span></h2>
-  <div class="toggle"><span>Mensuel</span><label class="switch"><input type="checkbox" id="billing"><i></i></label><span>Annuel <b>-20%</b></span></div>
-  <div class="grid-3">
-    <div class="card plan"><h3>Starter</h3><div class="price"><b data-m="29" data-y="23">29</b>€<small>/mois</small></div><ul><li><i class="fa-solid fa-check"></i> 500 conversations</li><li><i class="fa-solid fa-check"></i> 1 agent vocal</li></ul><button class="btn-ghost" onclick="openSnippet()">Choisir</button></div>
-    <div class="card plan featured"><span class="tag">Populaire</span><h3>Growth</h3><div class="price"><b data-m="89" data-y="71">89</b>€<small>/mois</small></div><ul><li><i class="fa-solid fa-check"></i> 5 000 conversations</li><li><i class="fa-solid fa-check"></i> Analytics avancés</li></ul><button class="btn-primary" onclick="openSnippet()">Choisir</button></div>
+<footer>
+  <div class="f-col"><a href="#" class="brand"><i class="fa-solid fa-scissors"></i> AURA BOARD</a><p>L'art du rasage, redéfini.</p>
+    <div class="socials"><i class="fa-brands fa-instagram"></i><i class="fa-brands fa-facebook"></i><i class="fa-brands fa-tiktok"></i></div>
   </div>
-</section>
-
-<!-- FOOTER -->
-<footer class="footer">
-  <div><a href="#" class="logo"><span class="orb-mini"></span> Aura<b>Board</b></a><p>L'agent vocal IA qui transforme votre site en machine à convertir.</p></div>
-  <p class="copy">© 2024 Aura Board. Tous droits réservés.</p>
+  <div class="f-col"><h4>Horaires</h4><p>Lun–Sam · 9h – 20h<br>Dimanche · Fermé</p></div>
+  <div class="f-col"><h4>Adresse</h4><p>12 Rue du Faubourg<br>75008 Paris</p></div>
 </footer>
 
-<!-- MODALE SNIPPET -->
-<div class="modal" id="snippetModal">
-  <div class="modal-box">
-    <button class="close" onclick="closeModal('snippetModal')">&times;</button>
-    <h2>Générateur de <span class="grad">snippet</span></h2>
-    <div class="gen-grid">
-      <form id="snippetForm">
-        <label>Nom de l'agent<input type="text" id="fName" value="Aura" /></label>
-        <label>Voix<select id="fVoice"><option>Nova (féminine)</option><option>Atlas (masculine)</option></select></label>
-        <label>Objectif<select id="fGoal"><option>Prise de RDV</option><option>Achat</option><option>Abonnement</option></select></label>
-        <label>Couleur d'accent<input type="color" id="fColor" value="#8B5CF6" /></label>
-      </form>
-      <div class="preview">
-        <div class="snippet-box"><code id="snippetCode"></code></div>
-        <button class="btn-primary" id="copyBtn"><i class="fa-solid fa-copy"></i> Copier le snippet</button>
-        <div class="widget-preview"><span class="orb-mini lg" id="pvOrb"></span><b id="pvName">Aura</b><small id="pvGoal">Prise de RDV</small></div>
-      </div>
+<!-- BOOKING MODAL -->
+<div class="overlay" id="bookingOverlay">
+  <div class="modal glass">
+    <button class="close" onclick="closeBooking()"><i class="fa-solid fa-xmark"></i></button>
+    <div class="stepper" id="stepper"></div>
+    <div id="stepBody"></div>
+    <div class="modal-foot">
+      <button class="btn-ghost" id="backBtn" onclick="prevStep()">Retour</button>
+      <div class="summary" id="summary"></div>
+      <button class="btn-gold" id="nextBtn" onclick="nextStep()">Continuer</button>
     </div>
   </div>
 </div>
 
-<!-- MODALE DASHBOARD -->
-<div class="modal" id="dashModal">
-  <div class="modal-box wide">
-    <button class="close" onclick="closeModal('dashModal')">&times;</button>
-    <h2>Tableau de <span class="grad">bord</span></h2>
-    <div class="kpis">
-      <div class="kpi"><small>Conversations</small><b>1 284</b><span class="up">+12%</span></div>
-      <div class="kpi"><small>Conversions</small><b>317</b><span class="up">+8%</span></div>
-      <div class="kpi"><small>Taux de conv.</small><b>24,7%</b><span class="up">+3%</span></div>
-      <div class="kpi"><small>RDV pris</small><b>96</b><span class="up">+21%</span></div>
-    </div>
-    <div class="dash-grid">
-      <div class="card chart"><h3>Tendance 7 jours</h3><div class="spark" id="spark"></div></div>
-      <div class="card convs"><h3>Dernières conversations</h3><ul id="convList"></ul></div>
-    </div>
+<!-- ADMIN MODAL -->
+<div class="overlay" id="adminOverlay">
+  <div class="modal glass admin">
+    <button class="close" onclick="closeAdmin()"><i class="fa-solid fa-xmark"></i></button>
+    <h3>Réservations à venir</h3>
+    <div class="admin-list" id="adminList"></div>
   </div>
 </div>
 
