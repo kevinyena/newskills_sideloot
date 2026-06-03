@@ -367,6 +367,27 @@ const els = {
   igSourceFilePanel: $('igSourceFilePanel'),
   igFileInput: $<HTMLInputElement>('igFileInput'),
   igFileInfo: $('igFileInfo'),
+  // saas panel
+  awsAuthStatus: $('awsAuthStatus'),
+  saasProjectName: $<HTMLInputElement>('saasProjectName'),
+  saasModelId: $<HTMLSelectElement>('saasModelId'),
+  saasBusinessIdea: $<HTMLTextAreaElement>('saasBusinessIdea'),
+  saasRandomBtn: $<HTMLButtonElement>('saasRandomBtn'),
+  saasBuildBtn: $<HTMLButtonElement>('saasBuildBtn'),
+  saasStatus: $('saasStatus'),
+  saasStatusText: $('saasStatusText'),
+  saasElapsed: $('saasElapsed'),
+  saasWorkspace: $('saasWorkspace'),
+  saasActiveProjectName: $('saasActiveProjectName'),
+  saasOpenTabBtn: $<HTMLAnchorElement>('saasOpenTabBtn'),
+  saasFileList: $('saasFileList'),
+  saasPreviewFrame: $<HTMLIFrameElement>('saasPreviewFrame'),
+  saasCodeViewer: $('saasCodeViewer'),
+  saasExplanationViewer: $('saasExplanationViewer'),
+  saasMobbinLandingQueries: $('saasMobbinLandingQueries'),
+  saasMobbinAppQueries: $('saasMobbinAppQueries'),
+  saasMobbinLandingScreens: $('saasMobbinLandingScreens'),
+  saasMobbinAppScreens: $('saasMobbinAppScreens'),
 };
 
 /** Which video source the TikTok panel is currently using. */
@@ -594,6 +615,472 @@ let currentXBusiness: XOutreachBusiness | null = null;
 let currentXProspects: XProspect[] = [];
 let currentXDM: GeneratedXDM | null = null;
 
+// Build SaaS state
+interface SaaSGeneratedFile {
+  path: string;
+  content: string;
+}
+interface MobbinScreen {
+  id: string;
+  image_url: string;
+  mobbin_url: string;
+  app_name: string;
+  platform: string;
+}
+interface BuildSaaSOutput {
+  projectName: string;
+  projectSlug: string;
+  files: SaaSGeneratedFile[];
+  explanation: string;
+  previewUrl: string;
+  mobbinQueries?: string[];
+  mobbinScreens?: MobbinScreen[];
+  mobbinLandingQueries?: string[];
+  mobbinAppQueries?: string[];
+  mobbinLandingScreens?: MobbinScreen[];
+  mobbinAppScreens?: MobbinScreen[];
+}
+let saasElapsedTimer: number | null = null;
+let currentGeneratedFiles: SaaSGeneratedFile[] = [];
+let currentSaaSExplanation = '';
+let currentSelectedFilePath = '';
+
+const RANDOM_SAAS_IDEAS = [
+  "Une landing page et plateforme de réservation pour un salon de coiffure & barber (choix du barber, sélection de prestations avec prix dynamiques, sélection d'une date et heure sur un calendrier interactif, et simulation de paiement/validation de rendez-vous). Design épuré, moderne et haut de gamme.",
+  "Un site vitrine et système de location de voitures de prestige (hero section immersive, catalogue interactif avec filtres de marque et prix, calculateur de tarif de location en temps réel selon la durée, et formulaire de réservation). Style sombre, luxueux avec animations fluides.",
+  "Une landing page et application de coaching sportif personnalisé (calculateur interactif d'IMC et de besoins en calories, sélecteur de programme personnalisé, et système de prise de rendez-vous pour une séance d'évaluation).",
+  "Un site web de commande et de livraison pour un restaurant haut de gamme (menu interactif avec filtre d'allergènes et ajout au panier en temps réel, simulateur de frais de livraison selon la distance, et formulaire de paiement par carte simulé)."
+];
+
+async function refreshAWSAuthStatus() {
+  try {
+    const status = await apiGet<{ configured: boolean; region: string; modelId: string }>('/api/auth/aws/status');
+    if (status.configured) {
+      els.awsAuthStatus.innerHTML = `<span class="x-linked-badge" style="background:rgba(43,212,160,0.15)">configured</span> Région : <strong>${escapeHtml(status.region)}</strong> · Modèle : <strong>${escapeHtml(status.modelId)}</strong>`;
+    } else {
+      els.awsAuthStatus.innerHTML = `<span class="badge-warn">Non configuré</span> <span class="muted small" style="margin-left: 6px;">Ajoute AWS_ACCESS_KEY_ID et AWS_SECRET_ACCESS_KEY dans ton .env</span>`;
+    }
+  } catch (e) {
+    els.awsAuthStatus.innerHTML = `<span class="muted">Statut AWS Bedrock : erreur (${escapeHtml((e as Error).message)})</span>`;
+  }
+}
+
+function populateRandomSaaSIdea() {
+  const idea = pickRandom(RANDOM_SAAS_IDEAS);
+  els.saasBusinessIdea.value = idea;
+  const prefixes = ['swift', 'apex', 'nova', 'flex', 'zen', 'aura', 'smart', 'grid'];
+  const nouns = ['tracker', 'flow', 'spark', 'pulse', 'sync', 'hub', 'board', 'forge'];
+  const randomName = `${pickRandom(prefixes)}-${pickRandom(nouns)}`;
+  els.saasProjectName.value = randomName;
+}
+
+async function buildSaaS() {
+  const idea = els.saasBusinessIdea.value.trim();
+  const projectName = els.saasProjectName.value.trim();
+  const modelId = els.saasModelId.value;
+
+  if (!idea) {
+    showError("Veuillez décrire votre idée de SaaS.");
+    return;
+  }
+  if (!projectName) {
+    showError("Veuillez saisir un nom de projet.");
+    return;
+  }
+
+  clearError();
+  const existingPreview = document.getElementById('saasStatusMobbinPreview');
+  if (existingPreview) {
+    existingPreview.remove();
+  }
+  els.saasWorkspace.classList.add('hidden');
+  els.saasStatus.classList.remove('hidden');
+  els.saasBuildBtn.disabled = true;
+  els.saasRandomBtn.disabled = true;
+  resetSkillsStatus();
+
+  const startedAt = Date.now();
+  saasElapsedTimer = window.setInterval(() => {
+    const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+    els.saasElapsed.textContent = `(${elapsed}s)`;
+  }, 1000);
+
+  const slug = projectName
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-_]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '') || 'my-saas';
+
+  let pollInterval: number | null = null;
+  const progressUrl = `/saas-builds/${slug}/progress.json`;
+
+  pollInterval = window.setInterval(async () => {
+    try {
+      const res = await fetch(`${progressUrl}?t=${Date.now()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      
+      let text = data.statusText || '';
+      if (data.files && data.files.length > 0) {
+        text += `<br><span class="muted small" style="margin-top: 8px; display: inline-block;">Fichiers développés : ${data.files.map((f: string) => `<code style="background:var(--panel-2); padding: 2px 6px; border-radius: 4px; margin: 0 2px; border: 1px solid var(--border); font-size: 11.5px;">${f}</code>`).join(' ')}</span>`;
+      }
+      els.saasStatusText.innerHTML = text;
+
+      // Update Mobbin Queries and Screens live during polling
+      let mobbinStatusDiv = document.getElementById('saasStatusMobbinPreview');
+      const hasLandingQueries = data.mobbinLandingQueries && data.mobbinLandingQueries.length > 0;
+      const hasAppQueries = data.mobbinAppQueries && data.mobbinAppQueries.length > 0;
+
+      if (hasLandingQueries || hasAppQueries) {
+        if (!mobbinStatusDiv) {
+          mobbinStatusDiv = document.createElement('div');
+          mobbinStatusDiv.id = 'saasStatusMobbinPreview';
+          mobbinStatusDiv.style.marginTop = '16px';
+          mobbinStatusDiv.style.width = '100%';
+          mobbinStatusDiv.style.padding = '16px';
+          mobbinStatusDiv.style.background = 'var(--panel-2)';
+          mobbinStatusDiv.style.border = '1px solid var(--border)';
+          mobbinStatusDiv.style.borderRadius = '8px';
+          mobbinStatusDiv.style.textAlign = 'left';
+          els.saasStatus.appendChild(mobbinStatusDiv);
+        }
+
+        let queriesHtml = `<div class="kicker" style="margin-bottom: 6px; color: var(--accent);">🔍 Requêtes de design Mobbin</div>`;
+        if (hasLandingQueries) {
+          queriesHtml += `<div style="font-size: 11px; font-weight: bold; margin-top: 4px; color: var(--text);">📂 Landing Page :</div>`;
+          queriesHtml += `<ul style="padding-left: 20px; list-style-type: disc; font-size: 12px; color: var(--muted); margin-bottom: 8px;">`;
+          data.mobbinLandingQueries.forEach((q: string) => {
+            queriesHtml += `<li>${escapeHtml(q)}</li>`;
+          });
+          queriesHtml += `</ul>`;
+        }
+        if (hasAppQueries) {
+          queriesHtml += `<div style="font-size: 11px; font-weight: bold; margin-top: 4px; color: var(--text);">📱 Application :</div>`;
+          queriesHtml += `<ul style="padding-left: 20px; list-style-type: disc; font-size: 12px; color: var(--muted); margin-bottom: 8px;">`;
+          data.mobbinAppQueries.forEach((q: string) => {
+            queriesHtml += `<li>${escapeHtml(q)}</li>`;
+          });
+          queriesHtml += `</ul>`;
+        }
+
+        let screensHtml = '';
+        const landingScreensCount = data.mobbinLandingScreens?.length || 0;
+        const appScreensCount = data.mobbinAppScreens?.length || 0;
+        const totalScreensCount = landingScreensCount + appScreensCount;
+
+        if (totalScreensCount > 0) {
+          screensHtml = `<div class="kicker" style="margin-top: 12px; margin-bottom: 8px; color: var(--accent2);">✨ Captures d'écran trouvées (${totalScreensCount})</div>`;
+          screensHtml += `<div style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px;">`;
+          
+          if (data.mobbinLandingScreens) {
+            data.mobbinLandingScreens.forEach((screen: MobbinScreen) => {
+              screensHtml += `
+                <div style="flex: 0 0 120px; background: rgba(0,0,0,0.2); border: 1px solid var(--accent); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative;" title="Landing: ${escapeHtml(screen.app_name)}">
+                  <span style="position: absolute; top: 2px; left: 2px; font-size: 8px; background: var(--accent); color: black; padding: 1px 3px; border-radius: 3px; font-weight: bold;">Landing</span>
+                  <img src="${screen.image_url}" style="width: 100px; height: 100px; object-fit: contain; border-radius: 4px;" loading="lazy" />
+                  <span style="font-size: 10px; font-weight: bold; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; color: var(--text);">${escapeHtml(screen.app_name)}</span>
+                </div>
+              `;
+            });
+          }
+
+          if (data.mobbinAppScreens) {
+            data.mobbinAppScreens.forEach((screen: MobbinScreen) => {
+              screensHtml += `
+                <div style="flex: 0 0 120px; background: rgba(0,0,0,0.2); border: 1px solid var(--accent2); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative;" title="App: ${escapeHtml(screen.app_name)}">
+                  <span style="position: absolute; top: 2px; left: 2px; font-size: 8px; background: var(--accent2); color: black; padding: 1px 3px; border-radius: 3px; font-weight: bold;">App</span>
+                  <img src="${screen.image_url}" style="width: 100px; height: 100px; object-fit: contain; border-radius: 4px;" loading="lazy" />
+                  <span style="font-size: 10px; font-weight: bold; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; color: var(--text);">${escapeHtml(screen.app_name)}</span>
+                </div>
+              `;
+            });
+          }
+
+          screensHtml += `</div>`;
+        }
+        
+        mobbinStatusDiv.innerHTML = queriesHtml + screensHtml;
+      }
+    } catch { /* ignore */ }
+  }, 1500);
+
+  try {
+    const output = await runSkill<
+      { businessIdea: string; projectName: string; modelId: string },
+      BuildSaaSOutput
+    >('build_saas', { businessIdea: idea, projectName, modelId });
+
+    currentGeneratedFiles = output.files;
+    currentSaaSExplanation = output.explanation;
+    
+    renderSaaSWorkspace(output);
+  } catch (e) {
+    showError((e as Error).message);
+  } finally {
+    if (saasElapsedTimer !== null) {
+      clearInterval(saasElapsedTimer);
+      saasElapsedTimer = null;
+    }
+    if (pollInterval !== null) {
+      clearInterval(pollInterval);
+      pollInterval = null;
+    }
+    els.saasStatus.classList.add('hidden');
+    els.saasBuildBtn.disabled = false;
+    els.saasRandomBtn.disabled = false;
+  }
+}
+
+function renderSaaSWorkspace(output: BuildSaaSOutput) {
+  els.saasActiveProjectName.textContent = output.projectName;
+  els.saasOpenTabBtn.href = output.previewUrl;
+  els.saasPreviewFrame.src = output.previewUrl;
+  els.saasExplanationViewer.innerHTML = marked.parse(output.explanation) as string;
+
+  els.saasFileList.innerHTML = '';
+  currentGeneratedFiles.forEach((file) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn ghost saas-file-item';
+    btn.style.width = '100%';
+    btn.style.justifyContent = 'flex-start';
+    btn.style.padding = '8px 10px';
+    btn.style.fontSize = '12.5px';
+    btn.style.textAlign = 'left';
+    btn.style.border = '1px solid transparent';
+    btn.style.borderRadius = '6px';
+    btn.style.margin = '2px 0';
+    
+    let icon = '📄';
+    if (file.path.endsWith('.html')) icon = '🌐';
+    else if (file.path.endsWith('.css')) icon = '🎨';
+    else if (file.path.endsWith('.js')) icon = '⚡';
+    
+    btn.innerHTML = `<span style="margin-right: 8px;">${icon}</span> ${file.path}`;
+    btn.addEventListener('click', () => selectSaaSFile(file, btn));
+    els.saasFileList.appendChild(btn);
+  });
+
+  if (currentGeneratedFiles.length > 0) {
+    const firstBtn = els.saasFileList.querySelector('.saas-file-item') as HTMLButtonElement | null;
+    if (firstBtn) selectSaaSFile(currentGeneratedFiles[0]!, firstBtn);
+  }
+
+  // Render Mobbin design references
+  renderMobbinReferencesSplit({
+    landingQueries: output.mobbinLandingQueries,
+    appQueries: output.mobbinAppQueries,
+    landingScreens: output.mobbinLandingScreens,
+    appScreens: output.mobbinAppScreens,
+  });
+
+  els.saasWorkspace.classList.remove('hidden');
+}
+
+function selectSaaSFile(file: SaaSGeneratedFile, btn: HTMLButtonElement) {
+  document.querySelectorAll('.saas-file-item').forEach((el) => {
+    el.classList.remove('active');
+    (el as HTMLElement).style.borderColor = 'transparent';
+    (el as HTMLElement).style.background = 'transparent';
+  });
+  btn.classList.add('active');
+  btn.style.borderColor = 'var(--border)';
+  btn.style.background = 'var(--panel-2)';
+
+  currentSelectedFilePath = file.path;
+  els.saasCodeViewer.textContent = file.content;
+}
+
+function renderMobbinReferencesSplit(data: {
+  landingQueries?: string[];
+  appQueries?: string[];
+  landingScreens?: MobbinScreen[];
+  appScreens?: MobbinScreen[];
+}) {
+  // 1. Render Landing Queries
+  if (els.saasMobbinLandingQueries) {
+    els.saasMobbinLandingQueries.innerHTML = '';
+    if (data.landingQueries && data.landingQueries.length > 0) {
+      data.landingQueries.forEach((q) => {
+        const li = document.createElement('li');
+        li.textContent = q;
+        els.saasMobbinLandingQueries.appendChild(li);
+      });
+    } else {
+      els.saasMobbinLandingQueries.innerHTML = '<li class="muted" style="list-style: none;">Aucune requête générée.</li>';
+    }
+  }
+
+  // 2. Render App Queries
+  if (els.saasMobbinAppQueries) {
+    els.saasMobbinAppQueries.innerHTML = '';
+    if (data.appQueries && data.appQueries.length > 0) {
+      data.appQueries.forEach((q) => {
+        const li = document.createElement('li');
+        li.textContent = q;
+        els.saasMobbinAppQueries.appendChild(li);
+      });
+    } else {
+      els.saasMobbinAppQueries.innerHTML = '<li class="muted" style="list-style: none;">Aucune requête générée.</li>';
+    }
+  }
+
+  // Helper to build screens
+  const buildScreensInContainer = (screens: MobbinScreen[] | undefined, container: HTMLElement | null) => {
+    if (!container) return;
+    container.innerHTML = '';
+    if (screens && screens.length > 0) {
+      screens.forEach((screen) => {
+        const card = document.createElement('div');
+        card.className = 'mobbin-screen-card';
+        card.style.background = 'var(--panel-2)';
+        card.style.border = '1px solid var(--border)';
+        card.style.borderRadius = '8px';
+        card.style.overflow = 'hidden';
+        card.style.display = 'flex';
+        card.style.flexDirection = 'column';
+        card.style.transition = 'transform 0.2s ease, border-color 0.2s ease';
+        
+        card.addEventListener('mouseenter', () => {
+          card.style.transform = 'translateY(-2px)';
+          card.style.borderColor = 'var(--accent)';
+        });
+        card.addEventListener('mouseleave', () => {
+          card.style.transform = 'translateY(0)';
+          card.style.borderColor = 'var(--border)';
+        });
+
+        // Image Container
+        const imgContainer = document.createElement('div');
+        imgContainer.style.width = '100%';
+        imgContainer.style.height = '280px';
+        imgContainer.style.overflow = 'hidden';
+        imgContainer.style.background = 'rgba(0, 0, 0, 0.2)';
+        imgContainer.style.display = 'flex';
+        imgContainer.style.alignItems = 'center';
+        imgContainer.style.justifyContent = 'center';
+        imgContainer.style.borderBottom = '1px solid var(--border)';
+        imgContainer.style.position = 'relative';
+        imgContainer.style.cursor = 'zoom-in';
+
+        // Clicking on the image container opens the lightbox
+        imgContainer.addEventListener('click', () => {
+          openLightbox(screen.image_url, `${screen.app_name} (${screen.platform || 'web'})`);
+        });
+
+        const img = document.createElement('img');
+        img.src = screen.image_url;
+        img.alt = `${screen.app_name} screen`;
+        img.loading = 'lazy';
+        img.style.maxWidth = '100%';
+        img.style.maxHeight = '100%';
+        img.style.objectFit = 'contain';
+        img.style.display = 'block';
+        imgContainer.appendChild(img);
+
+        // Info container
+        const info = document.createElement('div');
+        info.style.padding = '12px';
+        info.style.display = 'flex';
+        info.style.flexDirection = 'column';
+        info.style.gap = '6px';
+
+        const appName = document.createElement('div');
+        appName.style.fontWeight = 'bold';
+        appName.style.fontSize = '13.5px';
+        appName.style.color = 'var(--text)';
+        appName.textContent = screen.app_name;
+
+        const platform = document.createElement('div');
+        platform.className = 'muted small';
+        platform.style.fontSize = '11px';
+        platform.style.textTransform = 'capitalize';
+        platform.textContent = `Plateforme : ${screen.platform || 'web'}`;
+
+        const buttonGroup = document.createElement('div');
+        buttonGroup.style.display = 'flex';
+        buttonGroup.style.gap = '8px';
+        buttonGroup.style.marginTop = '4px';
+
+        const link = document.createElement('a');
+        link.href = screen.mobbin_url;
+        link.target = '_blank';
+        link.className = 'btn ghost';
+        link.style.fontSize = '11px';
+        link.style.padding = '4px 8px';
+        link.style.flex = '1';
+        link.style.textAlign = 'center';
+        link.innerHTML = 'Mobbin ↗';
+
+        const zoomBtn = document.createElement('button');
+        zoomBtn.type = 'button';
+        zoomBtn.className = 'btn primary';
+        zoomBtn.style.fontSize = '11px';
+        zoomBtn.style.padding = '4px 8px';
+        zoomBtn.style.flex = '1';
+        zoomBtn.innerHTML = '🔍 Zoom';
+        zoomBtn.addEventListener('click', () => {
+          openLightbox(screen.image_url, `${screen.app_name} (${screen.platform || 'web'})`);
+        });
+
+        buttonGroup.appendChild(zoomBtn);
+        buttonGroup.appendChild(link);
+
+        info.appendChild(appName);
+        info.appendChild(platform);
+        info.appendChild(buttonGroup);
+
+        card.appendChild(imgContainer);
+        card.appendChild(info);
+
+        container.appendChild(card);
+      });
+    } else {
+      container.innerHTML = '<p class="muted" style="grid-column: 1 / -1; text-align: center; padding: 20px;">Aucune capture d\'écran de référence trouvée.</p>';
+    }
+  };
+
+  buildScreensInContainer(data.landingScreens, els.saasMobbinLandingScreens);
+  buildScreensInContainer(data.appScreens, els.saasMobbinAppScreens);
+}
+
+function openLightbox(imageUrl: string, captionText: string) {
+  const modal = $('lightboxModal');
+  const img = $('lightboxImage') as HTMLImageElement;
+  const caption = $('lightboxCaption');
+  if (modal && img) {
+    img.src = imageUrl;
+    if (caption) {
+      caption.textContent = captionText;
+    }
+    modal.classList.remove('hidden');
+  }
+}
+
+function initSaaSTabs() {
+  const tabs = document.querySelectorAll('.workspace-tab');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => {
+        t.classList.remove('active');
+        (t as HTMLElement).style.borderBottomColor = 'transparent';
+        (t as HTMLElement).style.color = 'var(--muted)';
+      });
+      tab.classList.add('active');
+      (tab as HTMLElement).style.borderBottomColor = 'var(--accent)';
+      (tab as HTMLElement).style.color = 'var(--text)';
+
+      const targetTab = tab.getAttribute('data-tab');
+      ['preview', 'code', 'explanation', 'mobbin'].forEach((name) => {
+        const panel = $('saasPanel' + name.charAt(0).toUpperCase() + name.slice(1));
+        if (panel) {
+          panel.classList.toggle('hidden', name !== targetTab);
+        }
+      });
+    });
+  });
+}
+
 // ---------- API ----------
 async function apiPost<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -665,6 +1152,7 @@ const FLAT_COST_USD: Record<string, number> = {
   find_x_prospects:            0.020,  // Apify base + per-user
   send_x_dms:                  0.250,  // ~10 DMs × $0.025 (typical)
   post_tiktok_video:           0.000,  // TikTok content API is free for posting
+  build_saas:                  0.050,  // High token count (full web project code)
 };
 
 function loadCreditBalance(): number {
@@ -743,6 +1231,8 @@ async function init() {
   renderSidebar();
   selectSection(ACTIVE_SECTION);
   await initWhatsAppCeo().catch(e => console.error("Error initializing WhatsApp CEO:", e));
+  await refreshAWSAuthStatus().catch(e => console.error("Error refreshing AWS status:", e));
+  populateRandomSaaSIdea();
 }
 
 function renderSidebar() {
@@ -826,7 +1316,13 @@ function describeSchema(schema: unknown): string[] {
   return Object.keys(s.properties ?? {});
 }
 
-function closeModal() { els.promptModal.classList.add('hidden'); }
+function closeModal() {
+  els.promptModal.classList.add('hidden');
+  const lightbox = $('lightboxModal');
+  if (lightbox) {
+    lightbox.classList.add('hidden');
+  }
+}
 document.querySelectorAll<HTMLElement>('[data-close]').forEach((el) =>
   el.addEventListener('click', closeModal),
 );
@@ -2459,6 +2955,9 @@ els.xRandomBtn.addEventListener('click', xRandomBusiness);
 els.xFindBtn.addEventListener('click', xFindProspects);
 els.xGenDMBtn.addEventListener('click', xGenerateDM);
 els.xSendBtn.addEventListener('click', xSendDMs);
+els.saasRandomBtn.addEventListener('click', populateRandomSaaSIdea);
+els.saasBuildBtn.addEventListener('click', buildSaaS);
+initSaaSTabs();
 
 // ---------- TikTok ----------
 

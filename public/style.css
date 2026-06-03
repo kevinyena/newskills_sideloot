@@ -1048,3 +1048,73 @@ textarea:focus { border-color: var(--accent); outline: none; }
   color: var(--danger);
 }
 
+/* Build SaaS Workspace Styling */
+.saas-file-item.active {
+  background: var(--panel-2) !important;
+  border-color: var(--accent) !important;
+  color: var(--text) !important;
+}
+
+.saas-file-item:hover {
+  background: var(--panel-2) !important;
+  border-color: var(--border) !important;
+}
+
+.workspace-tab {
+  transition: all 0.2s ease;
+}
+
+.workspace-tab:hover {
+  color: var(--text) !important;
+  border-bottom-color: rgba(124, 92, 255, 0.4) !important;
+}
+
+.workspace-tab.active {
+  color: var(--text) !important;
+  border-bottom-color: var(--accent) !important;
+}
+
+.workspace-panel-content {
+  transition: opacity 0.15s ease;
+}
+
+/* Markdown styling inside explanation panel */
+.markdown-body h1, .markdown-body h2, .markdown-body h3 {
+  color: var(--text);
+  margin-top: 20px;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.markdown-body h1 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+.markdown-body h2 { font-size: 15px; }
+.markdown-body h3 { font-size: 13px; }
+
+.markdown-body p {
+  color: var(--muted);
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.markdown-body ul, .markdown-body ol {
+  padding-left: 20px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.markdown-body li {
+  margin-bottom: 4px;
+}
+
+.markdown-body code {
+  font-family: monospace;
+  background: var(--panel);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+

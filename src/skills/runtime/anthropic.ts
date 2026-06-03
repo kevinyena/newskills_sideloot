@@ -113,3 +113,55 @@ export async function callClaude<T>({
     );
   }
 }
+
+export async function callDirectAnthropic({
+  system = DEFAULT_SYSTEM,
+  userMessage,
+  modelId,
+  tools,
+  toolChoice,
+}: {
+  system?: string;
+  userMessage: string;
+  modelId: string;
+  tools?: any[];
+  toolChoice?: any;
+}): Promise<any> {
+  const builtTools = tools
+    ? tools.map((t) => ({
+        name: t.toolSpec.name,
+        description: t.toolSpec.description,
+        input_schema: t.toolSpec.inputSchema.json,
+      }))
+    : undefined;
+
+  const response = await getClient().messages.create({
+    model: modelId,
+    max_tokens: 16000,
+    system,
+    messages: [{ role: 'user', content: userMessage }],
+    ...(builtTools ? { tools: builtTools as any } : {}),
+    ...(toolChoice ? { tool_choice: { type: 'tool', name: toolChoice.tool.name } } : {}),
+  });
+
+  const content = response.content.map((block) => {
+    if (block.type === 'tool_use') {
+      return {
+        toolUse: {
+          name: block.name,
+          input: block.input,
+        },
+      };
+    }
+    return block;
+  });
+
+  return {
+    output: {
+      message: {
+        content,
+      },
+    },
+    stopReason: response.stop_reason,
+  };
+}

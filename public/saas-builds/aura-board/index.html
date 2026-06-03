@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aura Board — Votre meilleur vendeur ne dort jamais</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- NAV -->
+<header class="nav">
+  <a href="#" class="logo"><span class="orb-mini"></span> Aura<b>Board</b></a>
+  <nav class="nav-links">
+    <a href="#how">Comment ça marche</a>
+    <a href="#cases">Cas d'usage</a>
+    <a href="#pricing">Tarifs</a>
+    <a href="#" id="navDash">Dashboard</a>
+  </nav>
+  <button class="btn-primary" id="navCta">Essayer gratuitement</button>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="glow g1"></div><div class="glow g2"></div>
+  <span class="badge"><i class="fa-solid fa-bolt"></i> Agent vocal IA · disponible 24h/24</span>
+  <h1>Votre meilleur vendeur<br><span class="grad">ne dort jamais.</span></h1>
+  <p class="sub">Copiez un snippet dans le <code>&lt;head&gt;</code> de votre site, et un agent vocal accueille, guide et convertit vos visiteurs en 30 secondes.</p>
+  <div class="orb-wrap">
+    <div class="orb" id="orb"><div class="orb-core"></div><div class="ring r1"></div><div class="ring r2"></div></div>
+    <div class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <p class="caption" id="caption">Cliquez pour parler à Aura</p>
+  <div class="hero-cta">
+    <button class="btn-primary lg" id="talkBtn"><i class="fa-solid fa-microphone"></i> Parler à Aura</button>
+    <button class="btn-ghost lg" id="heroCta">Générer mon snippet</button>
+  </div>
+</section>
+
+<!-- HOW -->
+<section id="how" class="section">
+  <h2>Lancé en <span class="grad">3 étapes</span></h2>
+  <div class="grid-3">
+    <div class="card step"><span class="num">1</span><h3>Copiez le snippet</h3><p>Personnalisez votre agent et obtenez votre balise <code>&lt;script&gt;</code>.</p></div>
+    <div class="card step"><span class="num">2</span><h3>Collez dans le &lt;head&gt;</h3><p>Une seule ligne. Aucune dépendance, aucun build.</p></div>
+  </div>
+</section>
+
+<!-- CASES -->
+<section id="cases" class="section">
+  <h2>Pensé pour <span class="grad">votre métier</span></h2>
+  <div class="grid-3">
+    <div class="card case"><i class="fa-solid fa-cart-shopping"></i><h3>E-commerce</h3><p class="chat">« Hésitant sur la taille ? Je vous conseille le M, livré demain. »</p></div>
+    <div class="card case"><i class="fa-solid fa-calendar-check"></i><h3>Services</h3><p class="chat">« Je vous trouve un créneau jeudi 14h, je confirme votre RDV ? »</p></div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" class="section">
+  <h2>Des tarifs <span class="grad">transparents</span></h2>
+  <div class="toggle"><span>Mensuel</span><label class="switch"><input type="checkbox" id="billing"><i></i></label><span>Annuel <b>-20%</b></span></div>
+  <div class="grid-3">
+    <div class="card plan"><h3>Starter</h3><div class="price"><b data-m="29" data-y="23">29</b>€<small>/mois</small></div><ul><li><i class="fa-solid fa-check"></i> 500 conversations</li><li><i class="fa-solid fa-check"></i> 1 agent vocal</li></ul><button class="btn-ghost" onclick="openSnippet()">Choisir</button></div>
+    <div class="card plan featured"><span class="tag">Populaire</span><h3>Growth</h3><div class="price"><b data-m="89" data-y="71">89</b>€<small>/mois</small></div><ul><li><i class="fa-solid fa-check"></i> 5 000 conversations</li><li><i class="fa-solid fa-check"></i> Analytics avancés</li></ul><button class="btn-primary" onclick="openSnippet()">Choisir</button></div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div><a href="#" class="logo"><span class="orb-mini"></span> Aura<b>Board</b></a><p>L'agent vocal IA qui transforme votre site en machine à convertir.</p></div>
+  <p class="copy">© 2024 Aura Board. Tous droits réservés.</p>
+</footer>
+
+<!-- MODALE SNIPPET -->
+<div class="modal" id="snippetModal">
+  <div class="modal-box">
+    <button class="close" onclick="closeModal('snippetModal')">&times;</button>
+    <h2>Générateur de <span class="grad">snippet</span></h2>
+    <div class="gen-grid">
+      <form id="snippetForm">
+        <label>Nom de l'agent<input type="text" id="fName" value="Aura" /></label>
+        <label>Voix<select id="fVoice"><option>Nova (féminine)</option><option>Atlas (masculine)</option></select></label>
+        <label>Objectif<select id="fGoal"><option>Prise de RDV</option><option>Achat</option><option>Abonnement</option></select></label>
+        <label>Couleur d'accent<input type="color" id="fColor" value="#8B5CF6" /></label>
+      </form>
+      <div class="preview">
+        <div class="snippet-box"><code id="snippetCode"></code></div>
+        <button class="btn-primary" id="copyBtn"><i class="fa-solid fa-copy"></i> Copier le snippet</button>
+        <div class="widget-preview"><span class="orb-mini lg" id="pvOrb"></span><b id="pvName">Aura</b><small id="pvGoal">Prise de RDV</small></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALE DASHBOARD -->
+<div class="modal" id="dashModal">
+  <div class="modal-box wide">
+    <button class="close" onclick="closeModal('dashModal')">&times;</button>
+    <h2>Tableau de <span class="grad">bord</span></h2>
+    <div class="kpis">
+      <div class="kpi"><small>Conversations</small><b>1 284</b><span class="up">+12%</span></div>
+      <div class="kpi"><small>Conversions</small><b>317</b><span class="up">+8%</span></div>
+      <div class="kpi"><small>Taux de conv.</small><b>24,7%</b><span class="up">+3%</span></div>
+      <div class="kpi"><small>RDV pris</small><b>96</b><span class="up">+21%</span></div>
+    </div>
+    <div class="dash-grid">
+      <div class="card chart"><h3>Tendance 7 jours</h3><div class="spark" id="spark"></div></div>
+      <div class="card convs"><h3>Dernières conversations</h3><ul id="convList"></ul></div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -6,6 +6,8 @@ dotenv.config({ override: true });
 import express, { type Request, type Response } from 'express';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import fs from 'node:fs';
+
 import { ALL_SKILLS, buildSections, findSkill } from './skills/index.js';
 import { startGeneration, pollStatus, proxyDownload, type AspectRatio } from './skills/runtime/veo.js';
 import {
@@ -81,6 +83,65 @@ if (!process.env.APIFY_TOKEN) {
 
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(path.join(ROOT, 'public')));
+
+// ---------- Dynamic SaaS API route executor ----------
+// This handles relative requests from the generated SaaS client to its api.js backend
+app.all('/saas-builds/:slug/api/*', async (req: Request, res: Response) => {
+  const slug = String(req.params.slug ?? '');
+  const projectDir = path.join(ROOT, 'public', 'saas-builds', slug);
+  const apiPath = path.join(projectDir, 'api.js');
+
+  if (!fs.existsSync(apiPath)) {
+    return res.status(404).json({ error: `Backend api.js non trouvé pour le SaaS '${slug}'` });
+  }
+
+  try {
+    // Bypassing ESM cache using timestamp query param so regeneration works instantly
+    const module = await import(`${apiPath}?t=${Date.now()}`);
+    const handler = module.default;
+
+    if (typeof handler !== 'function') {
+      return res.status(500).json({ error: "Le fichier api.js n'exporte pas de fonction handler par défaut." });
+    }
+
+    // Rewrite req.url to represent the sub-path relative to /api
+    // e.g. /saas-builds/my-app/api/items?id=1 -> /items?id=1
+    const originalUrl = req.url;
+    const apiPrefix = `/saas-builds/${slug}/api`;
+    if (req.url.startsWith(apiPrefix)) {
+      req.url = req.url.slice(apiPrefix.length) || '/';
+    } else {
+      req.url = req.url.substring(req.url.indexOf('/api') + 4) || '/';
+    }
+
+    // Decorate response with Express-like helpers if they don't exist
+    // to match standard handler expectations
+    const decoratedRes = res as any;
+    if (!decoratedRes.status) {
+      decoratedRes.status = function (code: number) {
+        this.statusCode = code;
+        return this;
+      };
+    }
+    if (!decoratedRes.json) {
+      decoratedRes.json = function (data: any) {
+        this.setHeader('Content-Type', 'application/json');
+        this.end(JSON.stringify(data));
+        return this;
+      };
+    }
+
+    // Call the dynamic handler
+    await handler(req, decoratedRes);
+
+    // Restore req.url
+    req.url = originalUrl;
+  } catch (err) {
+    console.error(`[saas-backend] Erreur lors de l'exécution de ${slug} api.js:`, err);
+    res.status(500).json({ error: `Erreur d'exécution du backend: ${(err as Error).message}` });
+  }
+});
+
 
 // ---------- Registry endpoint ----------
 app.get('/api/skills', (_req: Request, res: Response) => {
@@ -189,6 +250,15 @@ app.get('/api/auth/x/status', async (_req: Request, res: Response) => {
   } catch (e) {
     res.status(500).json({ error: (e as Error).message });
   }
+});
+
+// ---------- AWS Bedrock config check ----------
+app.get('/api/auth/aws/status', (_req: Request, res: Response) => {
+  res.json({
+    configured: !!(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY),
+    region: process.env.AWS_REGION || 'us-east-1',
+    modelId: process.env.AWS_BEDROCK_MODEL || 'us.anthropic.claude-3-5-sonnet-20241022-v2:0'
+  });
 });
 
 app.post('/api/auth/x/logout', async (_req: Request, res: Response) => {

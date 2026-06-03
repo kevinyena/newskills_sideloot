@@ -802,6 +802,144 @@
       </div>
     </section>
 
+    <!-- =========== Panel: Build SaaS =========== -->
+    <section class="skill-panel hidden" data-panel="saas">
+      <!-- AWS Bedrock Config Status -->
+      <div class="x-auth-bar" style="margin-bottom: 20px;">
+        <div id="awsAuthStatus" class="muted">Statut AWS Bedrock : <em>chargement…</em></div>
+      </div>
+
+      <div class="card">
+        <div class="card-section">
+          <div class="kicker">Configuration du projet</div>
+          <div class="controls-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px;">
+            <label class="field">
+              <span>Nom du projet (kebab-case)</span>
+              <input id="saasProjectName" type="text" placeholder="ex: mon-finance-tracker" value="my-saas-app" />
+            </label>
+            <label class="field">
+              <span>Modèle AWS Bedrock</span>
+              <select id="saasModelId">
+                <option value="direct:claude-opus-4-8" selected>Claude Opus 4.8 (Direct)</option>
+                <option value="direct:claude-opus-4-7">Claude Opus 4.7 (Direct)</option>
+                <option value="direct:claude-3-7-sonnet-20250219">Claude 3.7 Sonnet (Direct)</option>
+                <option value="direct:claude-3-5-sonnet-20241022">Claude 3.5 Sonnet v2 (Direct)</option>
+                <option value="us.anthropic.claude-opus-4-8">Claude Opus 4.8 (Bedrock)</option>
+                <option value="us.anthropic.claude-opus-4-7">Claude Opus 4.7 (Bedrock)</option>
+                <option value="us.anthropic.claude-3-7-sonnet-20250219-v1:0">Claude 3.7 Sonnet (Bedrock)</option>
+                <option value="us.anthropic.claude-3-5-sonnet-20241022-v2:0">Claude 3.5 Sonnet v2 (US Bedrock)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="card-section">
+          <div class="kicker">Idée du SaaS</div>
+          <label class="field" style="margin-top: 6px;">
+            <span>Décrivez les fonctionnalités, pages, thèmes et règles métier du SaaS</span>
+            <textarea id="saasBusinessIdea" rows="6" placeholder="Décrivez votre idée en détail. Ex: Une landing page moderne pour un salon de coiffure/barber avec sélection de prestation, choix du professionnel, calendrier de réservation interactif et simulation de paiement."></textarea>
+          </label>
+          <div style="display: flex; gap: 10px; margin-top: 14px;">
+            <button id="saasRandomBtn" class="btn ghost">🎲 Idée aléatoire</button>
+            <button id="saasBuildBtn" class="btn primary">🚀 Générer le SaaS</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="saasStatus" class="status hidden">
+        <div class="spinner"></div>
+        <span id="saasStatusText">Conception du SaaS en cours...</span>
+        <span id="saasElapsed" class="muted"></span>
+      </div>
+
+      <!-- Result workspace -->
+      <div id="saasWorkspace" class="card hidden" style="padding: 0; overflow: hidden; border-radius: 12px; background: var(--panel);">
+        <div class="workspace-header" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel-2);">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span style="font-size: 20px;">🚀</span>
+            <h3 id="saasActiveProjectName" style="margin: 0; font-size: 16px; font-weight: 700; color: var(--text);"></h3>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <a id="saasOpenTabBtn" class="btn primary" href="#" target="_blank" style="padding: 6px 12px; font-size: 12px;">↗️ Ouvrir dans un onglet</a>
+          </div>
+        </div>
+
+        <div class="workspace-layout" style="display: grid; grid-template-columns: 240px 1fr; height: 600px;">
+          <!-- Left Column: File list -->
+          <div class="workspace-sidebar" style="border-right: 1px solid var(--border); padding: 16px; background: var(--panel); overflow-y: auto;">
+            <div class="kicker" style="margin-bottom: 10px;">Fichiers générés</div>
+            <div id="saasFileList" class="saas-file-list" style="display: flex; flex-direction: column; gap: 4px;">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Right Column: Tabs & Preview -->
+          <div class="workspace-main" style="display: flex; flex-direction: column; background: var(--panel-2); overflow: hidden;">
+            <div class="workspace-tabs" style="display: flex; border-bottom: 1px solid var(--border); background: var(--panel); padding: 0 10px;">
+              <button class="workspace-tab active" data-tab="preview" style="background: transparent; border: none; border-bottom: 2px solid var(--accent); color: var(--text); padding: 12px 18px; font-size: 13px; font-weight: 600; cursor: pointer;">👁️ Aperçu Live</button>
+              <button class="workspace-tab" data-tab="code" style="background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 12px 18px; font-size: 13px; font-weight: 600; cursor: pointer;">💻 Code Source</button>
+              <button class="workspace-tab" data-tab="explanation" style="background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 12px 18px; font-size: 13px; font-weight: 600; cursor: pointer;">📖 Explications</button>
+              <button class="workspace-tab" data-tab="mobbin" style="background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--muted); padding: 12px 18px; font-size: 13px; font-weight: 600; cursor: pointer;">✨ Références Design</button>
+            </div>
+
+            <!-- Tab Panels -->
+            <div class="workspace-tab-panels" style="flex: 1; overflow: hidden; position: relative;">
+              <!-- Preview Panel -->
+              <div id="saasPanelPreview" class="workspace-panel-content" style="width: 100%; height: 100%;">
+                <iframe id="saasPreviewFrame" style="width: 100%; height: 100%; border: none; background: white;"></iframe>
+              </div>
+
+              <!-- Code Panel -->
+              <div id="saasPanelCode" class="workspace-panel-content hidden" style="width: 100%; height: 100%; overflow: auto; padding: 16px; font-family: monospace; font-size: 12.5px; background: #0b0d12; color: #a9b2c3;">
+                <pre style="margin: 0; white-space: pre-wrap; word-wrap: break-word;"><code id="saasCodeViewer"></code></pre>
+              </div>
+
+              <!-- Explanation Panel -->
+              <div id="saasPanelExplanation" class="workspace-panel-content hidden" style="width: 100%; height: 100%; overflow: auto; padding: 24px; color: var(--text); line-height: 1.6;">
+                <div id="saasExplanationViewer" class="markdown-body"></div>
+              </div>
+
+              <!-- Mobbin Reference Panel -->
+              <div id="saasPanelMobbin" class="workspace-panel-content hidden" style="width: 100%; height: 100%; overflow: auto; padding: 24px; color: var(--text); line-height: 1.6;">
+                <div style="margin-bottom: 24px;">
+                  <h3 style="font-family: 'Outfit'; font-size: 16px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent);"></i> Recherche Mobbin</h3>
+                  <p class="muted small" style="margin: 0;">Prompts de recherche en langage naturel générés pour interroger la base Mobbin :</p>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 10px;">
+                    <div>
+                      <strong class="kicker" style="font-size: 11px; color: var(--accent); display: block; margin-bottom: 4px;">📂 LANDING / HOME PAGE</strong>
+                      <ul id="saasMobbinLandingQueries" style="padding-left: 20px; font-size: 12.5px; color: var(--muted); list-style-type: disc;">
+                        <!-- Queries populated dynamically -->
+                      </ul>
+                    </div>
+                    <div>
+                      <strong class="kicker" style="font-size: 11px; color: var(--accent2); display: block; margin-bottom: 4px;">📱 APP / DASHBOARD & FEATURES</strong>
+                      <ul id="saasMobbinAppQueries" style="padding-left: 20px; font-size: 12.5px; color: var(--muted); list-style-type: disc;">
+                        <!-- Queries populated dynamically -->
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+                
+                <div style="margin-bottom: 28px;">
+                  <h3 style="font-family: 'Outfit'; font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-images" style="color: var(--accent);"></i> Références Landing Page (Page d'accueil)</h3>
+                  <div id="saasMobbinLandingScreens" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px;">
+                    <!-- Images populated dynamically -->
+                  </div>
+                </div>
+
+                <div>
+                  <h3 style="font-family: 'Outfit'; font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-images" style="color: var(--accent2);"></i> Références Application (Dashboard & Features)</h3>
+                  <div id="saasMobbinAppScreens" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px;">
+                    <!-- Images populated dynamically -->
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div id="errorBox" class="error hidden"></div>
   </main>
 
@@ -819,6 +957,16 @@
       </header>
       <div class="modal-meta" id="modalMeta"></div>
       <pre class="prompt-view" id="modalPrompt"></pre>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal for Mobbin screenshots -->
+  <div class="modal hidden" id="lightboxModal" style="z-index: 10000;">
+    <div class="modal-overlay" data-close style="background: rgba(10, 10, 15, 0.85); backdrop-filter: blur(8px);"></div>
+    <div class="modal-content" style="max-width: 90vw; max-height: 90vh; background: transparent; border: none; padding: 0; box-shadow: none; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative;">
+      <button class="btn ghost" data-close style="position: absolute; top: -45px; right: 0; font-size: 24px; color: white; background: rgba(255,255,255,0.1); border-radius: 50%; width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1px solid rgba(255,255,255,0.15);">✕</button>
+      <img id="lightboxImage" src="" alt="Zoom Reference" style="max-width: 100%; max-height: 80vh; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.15);" />
+      <div id="lightboxCaption" style="margin-top: 12px; color: white; font-weight: 600; font-size: 15px; text-shadow: 0 2px 4px rgba(0,0,0,0.8); text-align: center; font-family: 'Outfit';"></div>
     </div>
   </div>
 
