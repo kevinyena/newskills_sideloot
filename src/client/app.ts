@@ -371,6 +371,7 @@ const els = {
   awsAuthStatus: $('awsAuthStatus'),
   saasProjectName: $<HTMLInputElement>('saasProjectName'),
   saasModelId: $<HTMLSelectElement>('saasModelId'),
+  saasModeOuss: $<HTMLInputElement>('saasModeOuss'),
   saasBusinessIdea: $<HTMLTextAreaElement>('saasBusinessIdea'),
   saasRandomBtn: $<HTMLButtonElement>('saasRandomBtn'),
   saasBuildBtn: $<HTMLButtonElement>('saasBuildBtn'),
@@ -806,10 +807,11 @@ async function buildSaaS() {
   }, 1500);
 
   try {
+    const modeOuss = els.saasModeOuss ? els.saasModeOuss.checked : false;
     const output = await runSkill<
-      { businessIdea: string; projectName: string; modelId: string },
+      { businessIdea: string; projectName: string; modelId: string; modeOuss?: boolean },
       BuildSaaSOutput
-    >('build_saas', { businessIdea: idea, projectName, modelId });
+    >('build_saas', { businessIdea: idea, projectName, modelId, modeOuss });
 
     currentGeneratedFiles = output.files;
     currentSaaSExplanation = output.explanation;
